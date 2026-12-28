@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Volunteer Check-in Desk · ORIGINATE 2.0</title>
+<link rel="icon" href="assets/origin-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/command.css">
+</head>
+<body>
+<div class="gate-wrap" id="gateWrap" hidden>
+  <form class="gate" id="loginForm">
+    <div class="gate-logo"><img src="assets/origin-logo.png" alt="ORIGIN"></div>
+    <h1>VOLUNTEER DESK</h1>
+    <p>Sign in with your volunteer or organizer account.</p>
+    <div class="fg"><label>Email</label><input class="inp" type="email" id="lEmail" required autocomplete="username"></div>
+    <div class="fg"><label>Password</label><div class="pw-wrap"><input class="inp" type="password" id="lPass" required autocomplete="current-password"><button type="button" id="pwT">Show</button></div></div>
+    <p class="lerr" id="lErr" hidden></p>
+    <button class="btn solid" type="submit" style="width:100%;min-height:42px">Sign in</button>
+    <p style="margin-top:14px;text-align:center;font-size:12px;color:var(--dim)"><a href="admindash.html" style="text-decoration:underline">Organizer Command Center</a></p>
+  </form>
+</div>
+
+<div id="app" hidden style="min-height:100svh;display:flex;flex-direction:column">
+  <header class="topbar">
+    <div class="tb-left">
+      <img src="assets/origin-logo.png" alt="ORIGIN" style="height:26px">
+      <span class="tb-title">VOLUNTEER DESK</span>
+      <span class="net-pill" id="netPill"><i></i><span id="netTxt">Online</span></span>
+    </div>
+    <div class="tb-right">
+      <button class="btn sm warn" id="syncBtn" hidden>Sync <span id="syncCnt">0</span></button>
+      <a class="btn sm" id="adminLink" href="admindash.html" hidden>Admin</a>
+      <button class="btn sm" id="logoutBtn">Sign out</button>
+    </div>
+  </header>
+
+  <main class="content" style="max-width:960px">
+    <div class="tabs" id="vTabs">
+      <button class="tab act" data-tab="scan">QR Attendance</button>
+      <button class="tab" data-tab="teams">Venue Teams &amp; Fallback</button>
+    </div>
+
+    <!-- TAB: QR SCAN -->
+    <section id="tab-scan">
+      <div class="grid2">
+        <div class="card">
+          <div class="card-hd"><h3>Camera Scanner</h3><button class="btn sm solid" id="camToggle">Start Camera</button></div>
+          <div class="fg" style="margin-bottom:10px">
+            <label>Checkpoint</label>
+            <select class="sel" id="checkpoint"><option value="gate">Main Gate Entrance</option><option value="venue">Assigned Venue Entry</option></select>
+          </div>
+          <div class="fg" style="margin-bottom:10px">
+            <label>Venue (optional override)</label>
+            <select class="sel" id="venueSel"><option value="">Auto-detect from team</option></select>
+          </div>
+          <div class="scan-box">
+            <video id="camVideo" playsinline muted hidden></video>
+            <div class="scan-frame" id="scanFrame" hidden></div>
+            <p id="camHint" style="color:var(--dim);font-size:13px;padding:16px;text-align:center">Tap <b>Start Camera</b> to scan participant QR passes, or enter a QR code / Team ID on the right.</p>
+          </div>
+          <canvas id="scanCanvas" hidden></canvas>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:14px">
+          <div>
+            <h3 style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:8px">Manual QR / Team ID Lookup</h3>
+            <form id="manualScanForm" style="display:flex;gap:8px">
+              <input class="inp" id="manualCode" placeholder="QR-... or HACK2-001" autocomplete="off">
+              <button class="btn solid" type="submit">Check</button>
+            </form>
+          </div>
+          <div id="scanResult" class="scan-res"><p style="color:var(--dim)">Waiting for scan…</p></div>
+          <div>
+            <h3 style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:6px">Recent Scans (This Session)</h3>
+            <div id="recentLog" style="display:grid;gap:6px;max-height:210px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: VENUE TEAMS & PRINTABLE FALLBACK -->
+    <section id="tab-teams" hidden>
+      <div class="toolbar">
+        <div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="teamSearch" placeholder="Search Team ID or name…"></div>
+        <select class="sel" id="teamVenueFilter" style="width:auto;min-width:160px"><option value="">All assigned venues</option></select>
+        <button class="btn sm" onclick="window.print()">Print Fallback</button>
+        <button class="btn sm solid" id="exportVenueCsv">CSV Export</button>
+      </div>
+      <div id="teamCards" style="display:grid;gap:12px"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/jsQR.js"></script>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const OFFLINE_KEY = "orig2_offline_scans";
+let me = null, venues = [], cachedTeams = [], stream = null, scanning = false, lastToken = "", lastTime = 0, sessionLog = [];
+
+const getQueue = () => { try { return JSON.parse(localStorage.getItem(OFFLINE_KEY) || "[]"); } catch { return []; } };
+const setQueue = q => { localStorage.setItem(OFFLINE_KEY, JSON.stringify(q)); updateSyncUi(); };
+function updateSyncUi(){
+  const q = getQueue();
+  $("#syncBtn").hidden = !q.length;
+  $("#syncCnt").textContent = q.length;
+  const on = navigator.onLine;
+  $("#netPill").className = "net-pill" + (on ? "" : " off");
+  $("#netTxt").textContent = on ? "Online" : "Offline (queuing)";
+}
+addEventListener("online", () => { updateSyncUi(); toast("Back online — tap Sync to upload queued scans"); });
+addEventListener("offline", updateSyncUi);
+
+function toast(msg, err){ const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : ""); clearTimeout(t._h); t._h = setTimeout(() => t.className = "toast", 3200); }
+async function api(url, opts){
+  const r = await fetch(url, { credentials:"same-origin", ...opts });
+  if (r.status === 401) { showGate(); throw new Error("auth"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  return j;
+}
+
+function showGate(){ $("#app").hidden = true; $("#gateWrap").hidden = false; stopCam(); }
+$("#pwT").onclick = () => { const i = $("#lPass"); i.type = i.type === "password" ? "text" : "password"; $("#pwT").textContent = i.type === "password" ? "Show" : "Hide"; };
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault(); $("#lErr").hidden = true;
+  try {
+    const r = await fetch("/api/manage/login", { method:"POST", credentials:"same-origin", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ email:$("#lEmail").value, password:$("#lPass").value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Sign-in failed");
+    await boot();
+  } catch (x) { $("#lErr").textContent = x.message; $("#lErr").hidden = false; }
+});
+$("#logoutBtn").onclick = async () => { await fetch("/api/manage/logout", { method:"POST", credentials:"same-origin" }).catch(()=>{}); showGate(); };
+
+async function boot(){
+  try {
+    me = await api("/api/manage/me");
+    if (!["super_admin","organizer","venue_volunteer"].includes(me.role)) {
+      $("#lErr").textContent = "This account does not have volunteer check-in access."; $("#lErr").hidden = false; showGate(); return;
+    }
+    $("#gateWrap").hidden = true; $("#app").hidden = false;
+    $("#adminLink").hidden = !["super_admin","organizer"].includes(me.role);
+    updateSyncUi();
+    await loadVenues();
+  } catch {}
+}
+
+async function loadVenues(){
+  try {
+    const j = await api("/api/ops/venues");
+    venues = j.venues || [];
+    cachedTeams = venues.flatMap(v => (v.teams || []).map(t => ({ ...t, venueName: v.name })));
+    localStorage.setItem("orig2_venue_cache", JSON.stringify({ venues, cachedTeams, at: new Date().toISOString() }));
+  } catch {
+    const c = JSON.parse(localStorage.getItem("orig2_venue_cache") || "null");
+    if (c) { venues = c.venues || []; cachedTeams = c.cachedTeams || []; toast("Loaded cached venue list (offline mode)"); }
+  }
+  $("#venueSel").innerHTML = `<option value="">Auto-detect from team</option>` + venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join("");
+  $("#teamVenueFilter").innerHTML = `<option value="">All assigned venues</option>` + venues.map(v => `<option value="${esc(v.id)}">${esc(v.name)} (${v.entered}/${v.allocated})</option>`).join("");
+  renderTeamCards();
+}
+
+function renderTeamCards(){
+  const q = $("#teamSearch").value.trim().toLowerCase();
+  const vf = $("#teamVenueFilter").value;
+  const list = cachedTeams.filter(t => (!vf || t.venueId === vf) && (!q || [t.teamId, t.ref, t.teamName, ...(t.members||[]).map(m=>m.name)].join(" ").toLowerCase().includes(q)));
+  if (!list.length) { $("#teamCards").innerHTML = `<div class="card empty">No teams found for your assigned venue(s).</div>`; return; }
+  $("#teamCards").innerHTML = list.map(t => {
+    const entered = t.venueEntry?.status === "entered";
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div><b style="font-size:15px">${esc(t.teamId || t.ref)} · ${esc(t.teamName)}</b><div style="font-size:12px;color:var(--dim)">${esc(t.venueName)} · ${t.teamSize} members</div></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="pill ${entered ? "ok" : "warn"}"><i></i>${entered ? "Entered" : "Not Entered"}</span>
+          <button class="btn sm ${entered ? "" : "solid"}" data-entry="${esc(t.id)}" data-next="${entered ? "not_entered" : "entered"}">${entered ? "Undo" : "Mark Entered"}</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">
+        ${(t.members || []).map((m, i) => {
+          const att = t.attendance?.[i] || {};
+          const here = !!(att.gate || att.venue);
+          return `<button class="btn sm ${here ? "ok" : ""}" data-mcheck="${esc(t.id)}:${i}">${here ? "✓" : "+"} ${esc(m.name)}</button>`;
+        }).join("")}
+      </div>
+    </div>`;
+  }).join("");
+  $$("[data-entry]").forEach(b => b.onclick = async () => {
+    try { await api("/api/ops/venues/entry", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ teamDocId: b.dataset.entry, status: b.dataset.next }) }); toast("Entry updated"); await loadVenues(); }
+    catch (e) { toast(e.message, true); }
+  });
+  $$("[data-mcheck]").forEach(b => b.onclick = async () => {
+    const [teamDocId, idx] = b.dataset.mcheck.split(":");
+    await handleManualMember(teamDocId, Number(idx));
+  });
+}
+$("#teamSearch").oninput = renderTeamCards;
+$("#teamVenueFilter").onchange = renderTeamCards;
+$("#exportVenueCsv").onclick = () => {
+  const vf = $("#teamVenueFilter").value;
+  location.href = `/api/ops/export?type=venues&format=csv${vf ? "&venueId=" + encodeURIComponent(vf) : ""}`;
+};
+
+async function handleManualMember(teamDocId, memberIndex){
+  const checkpoint = $("#checkpoint").value;
+  const venueId = $("#venueSel").value || undefined;
+  if (!navigator.onLine) {
+    const q = getQueue();
+    q.push({ offlineSyncId: `off-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, teamDocId, memberIndex, checkpoint, venueId, at: new Date().toISOString() });
+    setQueue(q); toast("Saved offline — will sync when online"); return;
+  }
+  try {
+    const j = await api("/api/ops/attendance/manual", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ teamDocId, memberIndex, checkpoint, venueId }) });
+    showScanResult(j);
+    await loadVenues();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function submitQr(raw){
+  const code = String(raw || "").trim().toUpperCase();
+  if (!code) return;
+  if (code === lastToken && Date.now() - lastTime < 2500) return;
+  lastToken = code; lastTime = Date.now();
+  const checkpoint = $("#checkpoint").value;
+  const venueId = $("#venueSel").value || undefined;
+
+  if (!code.startsWith("QR-")) {
+    // Manual Team ID fallback: jump to Teams tab filtered to that Team ID
+    $("#teamSearch").value = code;
+    switchTab("teams");
+    renderTeamCards();
+    toast("Showing matching team(s) for manual check-in");
+    return;
+  }
+  if (!navigator.onLine) {
+    const q = getQueue();
+    q.push({ offlineSyncId: `off-${Date.now()}-${Math.random().toString(36).slice(2,6)}`, token: code, checkpoint, venueId, at: new Date().toISOString() });
+    setQueue(q);
+    $("#scanResult").className = "scan-res warn";
+    $("#scanResult").innerHTML = `<b>Queued Offline</b><p style="font-size:12.5px;margin-top:4px">${esc(code)} saved locally. Tap Sync once back online.</p>`;
+    return;
+  }
+  try {
+    const j = await api("/api/ops/attendance/scan", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ token: code, checkpoint, venueId }) });
+    showScanResult(j);
+    loadVenues();
+  } catch (e) {
+    $("#scanResult").className = "scan-res err";
+    $("#scanResult").innerHTML = `<b>Scan Rejected</b><p style="font-size:12.5px;margin-top:4px">${esc(e.message)}</p>`;
+    toast(e.message, true);
+  }
+}
+
+function showScanResult(j){
+  const p = j.participant || {};
+  const cls = j.duplicate ? "warn" : "ok";
+  const badge = j.duplicate ? "DUPLICATE SCAN" : "CHECKED IN";
+  $("#scanResult").className = "scan-res " + cls;
+  $("#scanResult").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="pill ${cls}"><i></i>${badge}</span><small style="color:var(--dim)">${j.presentCount}/${j.totalMembers} present</small></div>
+    <div style="margin-top:8px"><b style="font-size:16px">${esc(p.name)}</b><div style="font-size:12.5px;color:var(--dim)">${esc(p.teamId)} · ${esc(p.teamName)}</div></div>
+    ${j.incompleteTeam ? `<p style="margin-top:8px;font-size:12px;color:var(--warn)">⚠ Incomplete team — ${j.totalMembers - j.presentCount} member(s) not checked in yet.</p>` : `<p style="margin-top:8px;font-size:12px;color:var(--ok)">✓ Full team present!</p>`}`;
+  sessionLog.unshift({ at: new Date().toLocaleTimeString("en-IN"), name: p.name, teamId: p.teamId, dup: j.duplicate });
+  $("#recentLog").innerHTML = sessionLog.slice(0, 12).map(l => `<div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:6px"><span>${esc(l.name)} <small style="color:var(--dim)">(${esc(l.teamId)})</small></span><span style="color:${l.dup ? "var(--warn)" : "var(--ok)"}">${l.dup ? "DUP" : "OK"} · ${l.at}</span></div>`).join("");
+}
+
+$("#manualScanForm").addEventListener("submit", e => { e.preventDefault(); submitQr($("#manualCode").value); $("#manualCode").value = ""; });
+$("#syncBtn").onclick = async () => {
+  const q = getQueue(); if (!q.length) return;
+  try {
+    const res = await api("/api/ops/attendance/sync", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ entries: q }) });
+    setQueue([]);
+    toast(`Synced ${res.synced} scan(s), ${res.duplicates} duplicate(s)${res.errors.length ? `, ${res.errors.length} error(s)` : ""}`);
+    loadVenues();
+  } catch (e) { toast("Sync failed: " + e.message, true); }
+};
+
+// Camera QR Loop using jsQR
+async function startCam(){
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    const v = $("#camVideo"); v.srcObject = stream; await v.play();
+    v.hidden = false; $("#scanFrame").hidden = false; $("#camHint").hidden = true;
+    scanning = true; $("#camToggle").textContent = "Stop Camera";
+    tickScan();
+  } catch (e) { toast("Camera unavailable: " + e.message, true); }
+}
+function stopCam(){
+  scanning = false; stream?.getTracks().forEach(t => t.stop()); stream = null;
+  $("#camVideo").hidden = true; $("#scanFrame").hidden = true; $("#camHint").hidden = false; $("#camToggle").textContent = "Start Camera";
+}
+function tickScan(){
+  if (!scanning) return;
+  const v = $("#camVideo"), c = $("#scanCanvas");
+  if (v.readyState === v.HAVE_ENOUGH_DATA) {
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    const ctx = c.getContext("2d"); ctx.drawImage(v, 0, 0, c.width, c.height);
+    if (window.jsQR) {
+      const img = ctx.getImageData(0, 0, c.width, c.height);
+      const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+      if (code?.data) submitQr(code.data);
+    }
+  }
+  requestAnimationFrame(tickScan);
+}
+$("#camToggle").onclick = () => scanning ? stopCam() : startCam();
+
+function switchTab(name){
+  $$("#vTabs .tab").forEach(b => b.classList.toggle("act", b.dataset.tab === name));
+  ["scan","teams"].forEach(t => $("#tab-" + t).hidden = t !== name);
+}
+$$("#vTabs .tab").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+boot();
+</script>
+</body>
+</html>

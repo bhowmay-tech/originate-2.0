@@ -1,0 +1,92 @@
+{
+  "redirects": [
+    {
+      "source": "/originate2.0",
+      "destination": "/originate2.0/",
+      "permanent": true
+    },
+    {
+      "source": "/hack-a-thon2.0",
+      "destination": "/originate2.0/",
+      "permanent": true
+    },
+    {
+      "source": "/hack-a-thon2.0/",
+      "destination": "/originate2.0/",
+      "permanent": true
+    },
+    {
+      "source": "/hackathon",
+      "destination": "/originate2.0/",
+      "permanent": false
+    },
+    {
+      "source": "/hackathon2.0",
+      "destination": "/originate2.0/",
+      "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/originate2.0/admindash.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/originate2.0/evaluations.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/originate2.0/volunteer.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/originate2.0/judge.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
+  ],
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "{node_modules/tesseract.js/src/**,node_modules/tesseract.js-core/**,node_modules/@tesseract.js-data/eng/4.0.0_best_int/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index?__route=:path*"
+    }
+  ]
+}

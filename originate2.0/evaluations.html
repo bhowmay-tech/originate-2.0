@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Abstract evaluations · ORIGINATE 2.0</title>
+<link rel="icon" href="assets/origin-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050505;--card:#0d0d0c;--ink:#f2f2ef;--dim:#a3a39e;--faint:#3a3a37;--line:rgba(242,242,239,.14);--wht:#fff;--blk:#050505;--blk-dim:#4a4a48;
+  --ok:#9be59b;--no:#ff9a8a;--wait:#f2d27a;--sel:#9ec9ff;--pay:#e2a8ff;
+  --disp:"Anton","Impact","Arial Narrow",sans-serif;--body:"Poppins","Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:14.5px/1.55 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--wht);outline-offset:2px}
+a{color:inherit}
+.wrap{max-width:1320px;margin-inline:auto;padding-inline:clamp(14px,3vw,36px)}
+
+header{border-bottom:1px solid var(--line);background:#030303;position:sticky;top:0;z-index:20}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:62px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none}
+.brand img{height:28px}.brand b{font-family:var(--disp);font-weight:400;font-size:20px;letter-spacing:.02em}
+.brand span{font-size:11px;font-weight:700;letter-spacing:.18em;padding:2px 7px;background:var(--wht);color:var(--blk)}
+.who{display:flex;align-items:center;gap:14px;font-size:13px;color:var(--dim)}
+.who a{color:var(--ink)}
+
+main{padding:28px 0 60px}
+h1{font-family:var(--disp);font-weight:400;font-size:clamp(32px,4vw,48px);line-height:1}
+.sub{color:var(--dim);margin-top:4px}
+
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:22px}
+.tile{border:1px solid var(--line);background:var(--card);padding:14px 16px;text-align:left;cursor:pointer;transition:border-color .2s}
+.tile:hover{border-color:var(--dim)}
+.tile[aria-pressed="true"]{border-color:var(--wht);background:#151514}
+.tile b{display:block;font-family:var(--disp);font-weight:400;font-size:34px;line-height:1.05}
+.tile span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.tile i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:20px}
+.search{flex:1;min-width:220px;max-width:420px;position:relative}
+.search input{width:100%;min-height:44px;padding:10px 12px 10px 38px;background:var(--card);border:1.5px solid var(--faint);font-size:15px}
+.search input:focus{outline:none;border-color:var(--wht)}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;stroke:var(--dim);fill:none;stroke-width:2}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 16px;font-weight:600;font-size:13.5px;border:1.5px solid var(--wht);background:transparent;cursor:pointer;transition:background .2s,color .2s;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--wht);color:var(--blk)}
+.btn.solid{background:var(--wht);color:var(--blk)}
+.btn.solid:hover{background:transparent;color:var(--wht)}
+.btn.sm{min-height:34px;padding:5px 11px;font-size:12.5px}
+.btn.ok{border-color:var(--ok);color:var(--ok)}.btn.ok:hover{background:var(--ok);color:var(--blk)}
+.btn.no{border-color:var(--no);color:var(--no)}.btn.no:hover{background:var(--no);color:var(--blk)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+
+.tablewrap{margin-top:16px;border:1px solid var(--line);background:var(--card);overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:980px}
+th{text-align:left;font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;padding:12px;border-bottom:1px solid var(--line);background:var(--card);white-space:nowrap}
+th button{background:none;border:0;color:inherit;letter-spacing:inherit;text-transform:inherit;font-weight:inherit;cursor:pointer}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer;transition:background .15s}
+tbody tr:hover{background:#151514}
+td.team b{display:block;font-weight:600}
+td.team small,td.lead small{color:var(--dim);font-size:12.5px;display:block;overflow-wrap:anywhere}
+td.idea{max-width:300px}
+td.lead{min-width:240px}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;letter-spacing:.08em;padding:3px 9px;border:1px solid currentColor;white-space:nowrap}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.under_review{color:var(--wait)}.pill.selected{color:var(--sel)}.pill.to_verify{color:var(--pay)}.pill.confirmed{color:var(--ok)}.pill.rejected{color:var(--no)}
+.paycell{font-size:13px;white-space:nowrap}.paycell small{display:block;color:var(--dim);font-size:12px}
+.payrej{color:var(--no);font-size:12px;display:block}
+.payimg{margin-top:10px;border:1px solid var(--line);background:#000;display:block;max-width:100%}
+.payimg img{display:block;max-width:100%;max-height:420px;margin:auto}
+.note{width:100%;min-height:40px;padding:8px 10px;background:#050505;border:1.5px solid var(--faint);font-size:14px;margin-top:8px}
+.tid{font-family:var(--disp);font-weight:400;font-size:18px;letter-spacing:.04em;white-space:nowrap}
+.tid.none{font-family:var(--body);font-size:13px;color:var(--dim)}
+.acts{display:flex;gap:6px;white-space:nowrap}
+.empty{padding:48px 20px;text-align:center;color:var(--dim)}
+
+/* detail drawer */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:#0a0a09;border-left:1px solid var(--line);z-index:41;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.7,.2,1);display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:20px 22px;border-bottom:1px solid var(--line)}
+.dh h2{font-family:var(--disp);font-weight:400;font-size:30px;line-height:1.05;overflow-wrap:anywhere;margin-top:8px}
+.dh .x{width:40px;height:40px;border:1px solid var(--line);background:none;cursor:pointer;font-size:16px;flex:none}
+.db{padding:18px 22px;overflow-y:auto;flex:1}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 14px;font-size:14px}
+.kv span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600;padding-top:3px}
+.kv div{overflow-wrap:anywhere}
+.idbox{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 18px;padding:14px 16px;background:var(--wht);color:var(--blk)}
+.idbox small{display:block;font-size:11px;letter-spacing:.14em;font-weight:700;color:var(--blk-dim)}
+.idbox b{font-family:var(--disp);font-weight:400;font-size:30px;letter-spacing:.04em;line-height:1.1}
+.idbox button{border:1px solid var(--blk);background:none;color:var(--blk);padding:6px 12px;cursor:pointer;font-size:13px}
+.mem{border:1px solid var(--line);padding:12px 14px;margin-top:10px}
+.mem b{display:block}
+.mem small{color:var(--dim);font-size:13px;display:block;overflow-wrap:anywhere}
+.mem em{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.14em;padding:2px 6px;background:var(--wht);color:var(--blk);margin-left:6px;vertical-align:2px}
+.sec{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-top:22px}
+.df{display:flex;flex-wrap:wrap;gap:8px;padding:16px 22px;border-top:1px solid var(--line)}
+.df .btn{flex:1;justify-content:center;min-height:46px}
+
+.toast{position:fixed;left:24px;bottom:24px;transform:translateY(20px);background:var(--wht);color:var(--blk);padding:12px 18px;font-weight:600;font-size:14px;z-index:60;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1;transform:none}
+.gate{max-width:520px;margin:12vh auto;padding:28px;border:1px solid var(--line);background:var(--card);text-align:center}
+.gate{text-align:left}.gate h1{font-size:40px;text-align:center}.gate>p{color:var(--dim);margin:6px 0 22px;text-align:center}
+.lf{display:grid;gap:6px;margin-bottom:14px}.lf span{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.lf input{min-height:48px;padding:10px 12px;background:#050505;border:1.5px solid var(--faint);font-size:16px}.lf input:focus{outline:none;border-color:var(--wht)}
+.gate .lerr{color:var(--no);font-size:14px;margin:-4px 0 12px;text-align:left}
+.linkbtn{background:none;border:0;color:var(--ink);text-decoration:underline;cursor:pointer;font-size:13px}
+
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.who span{display:none}.brand b{font-size:16px}.kv{grid-template-columns:1fr;gap:2px}.kv span{margin-top:8px}}
+
+html,body{overflow-x:clip}
+input,select,textarea{font-size:16px}
+.manf{border:1px solid var(--line);background:var(--card);padding:18px;margin:14px 0;display:grid;gap:10px}
+.manf h3{margin:0;font-size:16px}.manf .desc{margin:0;color:var(--dim);font-size:13px}
+.mrow{display:flex;gap:14px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+.mrow span{display:grid;gap:2px}.mrow small{color:var(--dim);font-size:12px;font-weight:400}
+.mrow select{min-height:42px;min-width:96px;padding:6px 10px;background:#050505;border:1.5px solid var(--faint)}
+.mrow.notes{flex-direction:column;align-items:stretch}.mrow textarea{color:inherit;font-family:inherit;background:#050505;border:1.5px solid var(--faint);padding:10px;resize:vertical}
+.mrow select:focus,.mrow textarea:focus{outline:none;border-color:var(--wht)}
+.mbar{display:flex;gap:10px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px}.mbar span{margin-right:auto}
+
+/* bigger, more legible logos */
+.brand{gap:18px}
+.brand img.o{height:46px!important}
+.brand img.s{height:54px!important;opacity:1}
+.brand i{height:40px}
+footer .brand img.o{height:64px!important}
+footer .brand img.s{height:76px!important}
+@media (max-width:760px){.brand{gap:12px}.brand img.o{height:38px!important}.brand img.s,.brand i{display:block!important}.brand img.s{height:44px!important}.brand i{height:32px}footer .brand img.o{height:52px!important}footer .brand img.s{height:62px!important}}
+td.dom{max-width:190px;font-size:13px;color:var(--dim)}
+
+/* ---- admin nav ---- */
+.anav{display:flex;gap:4px;margin-right:auto;margin-left:28px}
+.anav a{text-decoration:none;font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--dim);padding:8px 12px;border:1px solid transparent}
+.anav a:hover{color:var(--ink)}
+.anav a[aria-current="page"]{color:var(--ink);border-color:var(--line);background:var(--card)}
+@media (max-width:760px){header .wrap{flex-wrap:wrap;height:auto;padding-block:10px}.anav{order:3;margin:0;width:100%}.anav a{flex:1;text-align:center}}
+
+/* ---- evaluations ---- */
+h1{font-family:var(--disp);font-weight:400;font-size:clamp(34px,5vw,56px);letter-spacing:.01em;line-height:1;margin-top:28px}
+.sub{color:var(--dim);margin-top:8px;max-width:820px}
+.warn{margin-top:18px;border:1px solid var(--wait);color:var(--wait);padding:12px 16px;font-size:14px}
+.ev{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:18px;margin-top:22px;align-items:start}
+@media (max-width:900px){.ev{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);background:var(--card)}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ph h2{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.pickbar{padding:12px 16px;display:grid;gap:10px;border-bottom:1px solid var(--line)}
+.pickbar input{width:100%;min-height:42px;padding:8px 12px;background:#080808;border:1px solid var(--faint)}
+.pickbar input:focus{outline:none;border-color:var(--ink)}
+.seg{display:flex;border:1px solid var(--faint)}
+.seg button{flex:1;min-height:34px;background:none;border:0;font-size:12.5px;font-weight:600;color:var(--dim);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--wht);color:var(--blk)}
+.tlist{max-height:62vh;overflow:auto}
+.titem{display:grid;grid-template-columns:1fr auto;gap:4px 10px;width:100%;text-align:left;padding:12px 16px;background:none;border:0;border-bottom:1px solid var(--line);cursor:pointer}
+.titem:hover{background:#121211}
+.titem[aria-selected="true"]{background:#171716;box-shadow:inset 3px 0 0 var(--wht)}
+.titem b{font-size:14.5px}.titem small{grid-column:1;color:var(--dim);font-size:12px;line-height:1.4}
+.score{grid-row:1/3;grid-column:2;align-self:center;font-family:var(--disp);font-size:22px;letter-spacing:.02em}
+.score em{font-style:normal;font-family:var(--body);font-size:11px;color:var(--dim);margin-left:2px}
+.score.none{font-family:var(--body);font-size:11px;font-weight:600;color:var(--dim);letter-spacing:.08em;border:1px dashed var(--faint);padding:3px 7px}
+.empty{padding:28px 16px;color:var(--dim);text-align:center}
+
+.detail{padding:clamp(16px,2.4vw,28px)}
+.dtop{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.dtop h2{font-family:var(--disp);font-weight:400;font-size:clamp(28px,3.4vw,40px);line-height:1.05;letter-spacing:.01em}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;color:var(--dim);font-size:13.5px}
+.meta b{color:var(--ink);font-weight:600}
+.dact{display:flex;gap:8px;flex-wrap:wrap}
+.total{display:flex;align-items:flex-end;gap:14px;margin-top:24px;padding:18px 20px;border:1px solid var(--line);background:#080808;flex-wrap:wrap}
+.total .n{font-family:var(--disp);font-size:clamp(56px,7vw,84px);line-height:.85}
+.total .n small{font-size:.45em;color:var(--dim)}
+.total .lab{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.verdict{margin-left:auto;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border:1px solid currentColor;align-self:center}
+.verdict.fits{color:var(--ok)}.verdict.partly{color:var(--wait)}.verdict.not{color:var(--no)}
+.crit{margin-top:22px;display:grid;gap:20px}
+.c .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.c h3{font-size:17px;font-weight:600}
+.c .pts{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.c .pts small{color:var(--dim);font-weight:500}
+.track{height:10px;background:#1d1d1c;margin-top:8px;border-radius:999px;overflow:hidden}
+.track i{display:block;height:100%;background:#22a447;border-radius:999px;width:0;transition:width .8s cubic-bezier(.2,.7,.2,1)}
+.c .desc{color:var(--dim);font-size:13px;margin-top:6px}
+.c .why{font-size:14px;margin-top:6px;padding-left:12px;border-left:2px solid var(--faint)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px}
+@media (max-width:700px){.cols{grid-template-columns:1fr}}
+.box{border:1px solid var(--line);padding:16px;background:#080808}
+.box h4{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.box ul{padding-left:18px;display:grid;gap:6px}
+.summary{margin-top:26px;font-size:15px;line-height:1.7}
+.foot{margin-top:18px;color:var(--dim);font-size:12px}
+.loading{display:flex;align-items:center;gap:14px;margin-top:28px;padding:22px;border:1px dashed var(--faint);color:var(--dim)}
+.spin{width:22px;height:22px;border:2px solid var(--faint);border-top-color:var(--wht);border-radius:50%;animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{margin-top:22px;border:1px solid var(--no);color:var(--no);padding:12px 16px}
+.placeholder{padding:60px 20px;text-align:center;color:var(--dim)}
+
+.board{margin-top:26px}
+.board table{min-width:760px}
+.rank{font-family:var(--disp);font-size:20px}
+.mini{display:inline-block;width:90px;height:6px;background:#1d1d1c;border-radius:9px;overflow:hidden;vertical-align:middle;margin-left:8px}
+.mini i{display:block;height:100%;background:#22a447}
+.linkrow{cursor:pointer}.linkrow:hover td{background:#121211}
+.progress{font-size:13px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){.track i{transition:none}.spin{animation-duration:3s}}
+
+.tdet{margin-top:20px;border:1px solid var(--line);background:#080808}
+.tdet summary{cursor:pointer;padding:12px 16px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.tdet summary::-webkit-details-marker{display:none}
+.tdet summary::after{content:"+";font-size:18px;color:var(--ink)}
+.tdet[open] summary::after{content:"–"}
+.mems{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:0 16px 14px}
+.mem{border:1px solid var(--line);padding:12px 14px;display:grid;gap:3px;font-size:13px;color:var(--dim)}
+.mem b{font-size:15px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.mem em{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.12em;background:var(--wht);color:var(--blk);padding:1px 6px}
+.mem strong{color:var(--ink);font-weight:600}
+.mem a{color:var(--ink)}
+.tref{padding:0 16px 14px;font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/origin-logo.png" alt="ORIGIN"><b>ORIGINATE 2.0</b><span>ADMIN</span></a>
+  <nav class="anav" aria-label="Admin"><a href="admindash.html">Registrations</a><a href="evaluations.html" aria-current="page">Abstract evaluations</a></nav>
+  <div class="who"><span id="who"></span><button type="button" id="logout" class="linkbtn" hidden>Sign out</button></div>
+</div></header>
+
+<main><div class="wrap">
+  <div id="gate" class="gate" hidden>
+    <h1 style="font-size:36px;margin-top:0">SIGN IN FIRST</h1>
+    <p class="sub" style="margin:10px auto 18px">Abstract evaluations are for ORIGINATE 2.0 organisers only.</p>
+    <a class="btn solid" href="admindash.html?next=evaluations">Go to admin login</a>
+  </div>
+
+  <div id="app" hidden>
+    <h1>ABSTRACT EVALUATIONS</h1>
+    <p class="sub">Pick a team and run the engine: it reads their Round 1 abstract PDF and scores it out of <b id="totMax">25</b> against the judging rubric, including whether the idea fits the domain they chose. Scores are a judging aid. Open the abstract and use your own judgement before approving or rejecting.</p>
+    <p class="warn" id="notCfg" hidden>The evaluation engine isn't set up yet. Add <b>GROQ_API_KEYS</b> in Vercel (Settings → Environments → Production), then redeploy.</p>
+
+    <div class="ev">
+      <section class="panel" aria-label="Teams">
+        <div class="ph"><h2>Teams <span id="count"></span></h2><button class="btn sm" id="runAll" type="button" title="Evaluate every team that has no score yet">Evaluate all new</button></div>
+        <div class="pickbar">
+          <input type="search" id="q" placeholder="Search team, idea, domain" aria-label="Search teams">
+          <div class="seg" role="group" aria-label="Filter">
+            <button type="button" data-f="all" aria-pressed="true">All</button>
+            <button type="button" data-f="todo" aria-pressed="false">Not scored</button>
+            <button type="button" data-f="done" aria-pressed="false">Scored</button>
+          </div>
+          <p class="progress" id="prog" hidden></p>
+        </div>
+        <div class="tlist" id="list" role="listbox" aria-label="Select a team"></div>
+      </section>
+
+      <section class="panel" aria-live="polite">
+        <div class="detail" id="detail"><div class="placeholder">Select a team on the left to see or run its evaluation.</div></div>
+      </section>
+    </div>
+
+    <section class="board">
+      <div class="ph" style="border:1px solid var(--line);background:var(--card)"><h2>Leaderboard · scored teams</h2><button class="btn sm solid" id="csv" type="button">Export CSV</button></div>
+      <div class="tablewrap" style="margin-top:0;border-top:0"><table>
+        <thead><tr><th>#</th><th>Team</th><th>Domain</th><th>Idea title</th><th id="critHead">Scores</th><th>Total</th><th>Stage</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table><div class="empty" id="noBoard">No team has been scored yet.</div></div>
+    </section>
+  </div>
+</div></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let teams = [], criteria = [], total = 25, configured = false, sel = null, filter = "all", busy = new Set();
+const STAGE = t => t.round1 === "rejected" ? "Rejected" : t.round1 !== "approved" ? "Under review" : t.payment?.status === "verified" ? "Confirmed" : t.payment?.status === "submitted" ? "Payment to verify" : "Selected";
+function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3200); }
+async function api(path, opts){
+  const r = await fetch(path, { credentials:"same-origin", ...opts });
+  if (r.status === 401) { const e = new Error("auth"); e.auth = true; throw e; }
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(b.error || `Error ${r.status}`);
+  return b;
+}
+const fmt = iso => iso ? new Date(iso).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Asia/Kolkata"}) : "";
+const vClass = v => /not/i.test(v) ? "not" : /partly/i.test(v) ? "partly" : /fit/i.test(v) ? "fits" : "";
+
+function renderList(){
+  const q = $("#q").value.trim().toLowerCase();
+  const shown = teams.filter(t => (filter === "all" || (filter === "done") === !!t.evaluation)
+    && (!q || [t.teamName, t.ideaTitle, t.domain].join(" ").toLowerCase().includes(q)));
+  $("#count").textContent = `· ${teams.filter(t => t.evaluation).length}/${teams.length} scored`;
+  $("#list").innerHTML = shown.map(t => `<button class="titem" type="button" role="option" data-id="${esc(t.id)}" aria-selected="${t.id === sel}">
+      <b>${esc(t.teamName)}</b>
+      ${busy.has(t.id) ? `<span class="score none">SCORING…</span>` : t.evaluation ? `<span class="score">${t.evaluation.total}<em>/${t.evaluation.max}</em></span>` : `<span class="score none">NOT SCORED</span>`}
+      <small>${esc(t.domain || "No domain")} · ${esc(t.ideaTitle)}</small>
+      <small>${t.members.length} members · lead ${esc(t.members[0]?.name || "")}</small></button>`).join("") || `<p class="empty">No teams match.</p>`;
+}
+
+let manualFor = null;
+function manualForm(e){
+  const cur = k => (e && e.scores.find(s => s.key === k) || {}).score;
+  return `<form class="manf" id="manForm" novalidate>
+    <h3>Score manually</h3>
+    <p class="desc">Open the abstract, read it, and give each criterion a score.</p>
+    ${criteria.map(c => `<label class="mrow"><span><b>${esc(c.name)}</b><small>${esc(c.desc)}</small></span>
+      <select name="s_${esc(c.key)}" aria-label="${esc(c.name)} score">${Array.from({ length: c.max + 1 }, (_, n) => `<option value="${n}" ${(cur(c.key) ?? 0) === n ? "selected" : ""}>${n} / ${c.max}</option>`).join("")}</select></label>`).join("")}
+    <label class="mrow notes"><span><b>Notes</b> <small>optional, shown as the summary</small></span>
+      <textarea name="notes" rows="3" maxlength="900">${esc(e && e.manual ? e.summary || "" : "")}</textarea></label>
+    <div class="mbar"><span>Total <b id="manTotal">0</b> / ${criteria.reduce((n, c) => n + c.max, 0)}</span>
+      <button class="btn" type="button" id="manCancel">Cancel</button><button class="btn solid" type="submit" id="manSave">Save scores</button></div>
+  </form>`;
+}
+function renderDetail(){
+  const t = teams.find(x => x.id === sel), d = $("#detail");
+  if (!t) { d.innerHTML = `<div class="placeholder">Select a team on the left to see or run its evaluation.</div>`; return; }
+  const e = t.evaluation, running = busy.has(t.id);
+  d.innerHTML = `
+    <div class="dtop">
+      <div><h2>${esc(t.teamName)}</h2>
+        <div class="meta"><span>Domain: <b>${esc(t.domain || "—")}</b></span><span>Idea: <b>${esc(t.ideaTitle)}</b></span><span>${t.teamSize} members</span><span>${STAGE(t)}</span></div></div>
+      <div class="dact">
+        <a class="btn" href="/api/manage/abstract?id=${encodeURIComponent(t.id)}" target="_blank" rel="noopener">Open abstract ↗</a>
+        <button class="btn solid" type="button" id="go" ${running || !configured ? "disabled" : ""}>${e ? "Re-evaluate" : "Evaluate abstract"}</button>
+        <button class="btn" type="button" id="manBtn" ${running ? "disabled" : ""}>${e ? "Edit scores" : "Score manually"}</button>
+      </div>
+    </div>
+    <details class="tdet" ${e ? "" : "open"}>
+      <summary>Team details · ${t.members.length} members${t.teamId ? ` · ${esc(t.teamId)}` : ""}</summary>
+      <div class="mems">${t.members.map((m, i) => `<div class="mem">
+        <b>${esc(m.name)}${i === 0 ? ` <em>LEADER</em>` : ""}</b>
+        <span>${m.rollNo ? `Roll no. <strong>${esc(m.rollNo)}</strong> · ` : ""}${esc(m.year)} year · ${esc(m.college)}</span>
+        <span><a href="mailto:${esc(m.email)}">${esc(m.email)}</a>${m.mobile ? ` · <a href="tel:+91${esc(m.mobile)}">+91 ${esc(m.mobile.slice(0,5))} ${esc(m.mobile.slice(5))}</a>` : ""}</span>
+      </div>`).join("")}</div>
+      <p class="tref">Reference ${esc(t.ref || "—")} · submitted ${fmt(t.createdAt)}${t.abstract?.name ? ` · ${esc(t.abstract.name)}` : ""}</p>
+    </details>
+    ${running ? `<div class="loading"><span class="spin" aria-hidden="true"></span>Reading the abstract and scoring it… usually 5–20 seconds, up to a minute for scanned or image-only PDFs.</div>` : ""}
+    <div id="dErr"></div>
+    ${manualFor === t.id ? manualForm(e) : ""}
+    ${!e ? (running ? "" : `<div class="placeholder" style="padding:40px 10px">Not scored yet. Click <b>Evaluate abstract</b>, or <b>Score manually</b> if the PDF can't be read.</div>`) : `
+    <div class="total"><div><div class="lab">Total score</div><div class="n">${e.total}<small>/${e.max}</small></div></div>
+      ${e.domainVerdict ? `<span class="verdict ${vClass(e.domainVerdict)}">Domain: ${esc(e.domainVerdict)}</span>` : ""}</div>
+    <div class="crit">${e.scores.map(c => `<div class="c">
+        <div class="row"><h3>${esc(c.name)}</h3><span class="pts">${c.score}<small>/${c.max}</small></span></div>
+        <div class="track"><i data-w="${Math.round(c.score / c.max * 100)}"></i></div>
+        <p class="desc">${esc((criteria.find(k => k.key === c.key) || {}).desc || "")}</p>
+        ${c.reason ? `<p class="why">${esc(c.reason)}</p>` : ""}</div>`).join("")}</div>
+    ${e.summary ? `<p class="summary">${esc(e.summary)}</p>` : ""}
+    <div class="cols">
+      <div class="box"><h4>Strengths</h4><ul>${(e.strengths || []).map(s => `<li>${esc(s)}</li>`).join("") || "<li>—</li>"}</ul></div>
+      <div class="box"><h4>To improve</h4><ul>${(e.improvements || []).map(s => `<li>${esc(s)}</li>`).join("") || "<li>—</li>"}</ul></div>
+    </div>
+    <p class="foot">Scored ${fmt(e.at)} by ${esc(e.by || "admin")} · ${e.manual ? "<b>scored manually</b>" : `model ${esc(e.model || "")}`}${e.pages ? ` · ${e.pages} page${e.pages > 1 ? "s" : ""} read` : ""}${e.source === "ocr" ? ` · <b style="color:var(--wait)">read from images</b> (no text layer in the PDF) by ${esc(e.ocrModel || "vision model")}` : ""}</p>`}`;
+  requestAnimationFrame(() => $$("#detail .track i").forEach(i => i.style.width = i.dataset.w + "%"));
+  const go = $("#go"); if (go) go.onclick = () => evaluate(t.id);
+  const mb = $("#manBtn"); if (mb) mb.onclick = () => { manualFor = manualFor === t.id ? null : t.id; renderDetail(); const f = $("#manForm"); if (f) f.scrollIntoView({ block:"nearest", behavior:"smooth" }); };
+  const mf = $("#manForm"); if (mf) {
+    const sum = () => { $("#manTotal").textContent = criteria.reduce((n, c) => n + (+mf.elements["s_" + c.key].value || 0), 0); };
+    mf.oninput = sum; sum();
+    $("#manCancel").onclick = () => { manualFor = null; renderDetail(); };
+    mf.onsubmit = async ev => {
+      ev.preventDefault();
+      const scores = {}; criteria.forEach(c => scores[c.key] = +mf.elements["s_" + c.key].value);
+      const btn = $("#manSave"); btn.disabled = true; btn.textContent = "Saving…";
+      try {
+        const r = await api("/api/manage/evaluate-manual", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ id: t.id, scores, summary: mf.elements.notes.value }) });
+        const i = teams.findIndex(x => x.id === t.id); if (i >= 0) teams[i] = r.team;
+        manualFor = null; renderAll(); toast(`${r.team.teamName}: ${r.team.evaluation.total}/${r.team.evaluation.max} saved`);
+      } catch (err) {
+        if (err.auth) return showGate();
+        btn.disabled = false; btn.textContent = "Save scores"; $("#dErr").innerHTML = `<p class="err">${esc(err.message)}</p>`;
+      }
+    };
+  }
+}
+
+function renderBoard(){
+  const done = teams.filter(t => t.evaluation).sort((a, b) => b.evaluation.total - a.evaluation.total || a.teamName.localeCompare(b.teamName));
+  $("#noBoard").hidden = done.length > 0;
+  $("#rows").innerHTML = done.map((t, i) => `<tr class="linkrow" data-id="${esc(t.id)}">
+    <td class="rank">${i + 1}</td><td><b>${esc(t.teamName)}</b><br><small style="color:var(--dim)">${t.members.length} members · ${esc(t.members[0]?.name || "")}</small></td><td>${esc(t.domain || "—")}</td><td>${esc(t.ideaTitle)}</td>
+    <td style="font-size:12.5px;color:var(--dim);white-space:nowrap">${t.evaluation.scores.map(c => `${c.score}/${c.max}`).join(" · ")}</td>
+    <td style="white-space:nowrap"><b>${t.evaluation.total}/${t.evaluation.max}</b><span class="mini"><i style="width:${Math.round(t.evaluation.total / t.evaluation.max * 100)}%"></i></span></td>
+    <td>${STAGE(t)}</td></tr>`).join("");
+}
+const renderAll = () => { renderList(); renderDetail(); renderBoard(); };
+
+async function evaluate(id){
+  if (busy.has(id)) return;
+  busy.add(id); renderAll();
+  try {
+    const r = await api("/api/manage/evaluate", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ id }) });
+    const i = teams.findIndex(t => t.id === id); if (i >= 0) teams[i] = r.team;
+    busy.delete(id); renderAll();
+    if (sel !== id) toast(`${r.team.teamName}: ${r.team.evaluation.total}/${r.team.evaluation.max}`);
+    return true;
+  } catch (err) {
+    busy.delete(id); renderAll();
+    if (err.auth) { showGate(); return false; }
+    if (sel === id) $("#dErr").innerHTML = `<p class="err">${esc(err.message)}</p>`; else toast(err.message);
+    return false;
+  }
+}
+
+$("#runAll").onclick = async () => {
+  const todo = teams.filter(t => !t.evaluation);
+  if (!todo.length) return toast("Every team is already scored.");
+  if (!confirm(`Score ${todo.length} team${todo.length > 1 ? "s" : ""} that ${todo.length > 1 ? "have" : "has"} no score yet? They run one at a time.`)) return;
+  $("#runAll").disabled = true; const p = $("#prog"); p.hidden = false;
+  let n = 0, okc = 0;
+  for (const t of todo) { n++; p.textContent = `Scoring ${n} of ${todo.length}: ${t.teamName}…`; if (await evaluate(t.id)) okc++; await new Promise(r => setTimeout(r, 1200)); }
+  p.textContent = `Done: ${okc} of ${todo.length} scored${okc < todo.length ? " (open a failed team to see why)" : ""}.`;
+  $("#runAll").disabled = false;
+};
+
+$("#list").onclick = e => { const b = e.target.closest(".titem"); if (!b) return; sel = b.dataset.id; renderList(); renderDetail(); if (innerWidth < 900) $("#detail").scrollIntoView({ behavior:"smooth" }); };
+$("#rows").onclick = e => { const r = e.target.closest("tr[data-id]"); if (!r) return; sel = r.dataset.id; renderList(); renderDetail(); scrollTo({ top: 0, behavior:"smooth" }); };
+$("#q").oninput = renderList;
+$$(".seg button").forEach(b => b.onclick = () => { filter = b.dataset.f; $$(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b)); renderList(); });
+
+$("#csv").onclick = () => {
+  const done = teams.filter(t => t.evaluation).sort((a, b) => b.evaluation.total - a.evaluation.total);
+  if (!done.length) return toast("Nothing to export yet.");
+  const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const head = ["Rank","Team","Team size","Team leader","Leader mobile","Leader email","Members (name · roll no · mobile)","Domain","Idea title", ...criteria.map(c => `${c.name} (/${c.max})`), `Total (/${total})`, "Domain verdict", "Summary", "Stage", "Scored at"];
+  const lines = [head.map(q).join(",")].concat(done.map((t, i) => [i + 1, t.teamName, t.teamSize, t.members[0]?.name, t.members[0]?.mobile || "", t.members[0]?.email, t.members.map(m => [m.name, m.rollNo, m.mobile].filter(Boolean).join(" · ")).join(" | "), t.domain, t.ideaTitle, ...criteria.map(c => (t.evaluation.scores.find(s => s.key === c.key) || {}).score ?? ""), t.evaluation.total, t.evaluation.domainVerdict, t.evaluation.summary, STAGE(t), t.evaluation.at].map(q).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type:"text/csv" }));
+  a.download = `hackathon2-abstract-scores-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+};
+
+function showGate(){ $("#app").hidden = true; $("#gate").hidden = false; $("#logout").hidden = true; }
+$("#logout").onclick = async () => { await fetch("/api/manage/logout", { method:"POST", credentials:"same-origin" }).catch(() => {}); location.href = "admindash.html"; };
+
+(async () => {
+  try {
+    const [me, cfg, list] = await Promise.all([api("/api/manage/me"), api("/api/manage/eval-config"), api("/api/manage/teams")]);
+    $("#who").textContent = me.email || ""; $("#logout").hidden = false;
+    criteria = cfg.criteria; total = cfg.total; configured = cfg.configured;
+    $("#totMax").textContent = total; $("#notCfg").hidden = configured; $("#runAll").disabled = !configured;
+    teams = list.teams.filter(t => t.abstract);
+    $("#app").hidden = false; renderAll();
+  } catch (e) { if (e.auth) showGate(); else { $("#app").hidden = false; $("#detail").innerHTML = `<p class="err">${esc(e.message)}</p>`; } }
+})();
+}
+</script>
+</body>
+</html>

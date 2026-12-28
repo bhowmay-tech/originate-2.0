@@ -1,0 +1,30 @@
+{
+  "name": "origin-site",
+  "private": true,
+  "description": "ORIGIN website + ORIGINATE 2.0 portal (Vercel functions in /api, data in Azure Cosmos DB + Blob Storage)",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "test": "node tests/api.test.js && node tests/eval.test.js && node tests/ops.test.js",
+    "hash-password": "node scripts/hash-password.js",
+    "db:migrate": "node database/migrations/run.js",
+    "db:setup-admin": "node database/seeds/setup-admin.js",
+    "db:migrate-legacy": "node database/seeds/migrate-localdata.js",
+    "db:backup": "node database/scripts/backup.js",
+    "db:restore": "node database/scripts/restore.js"
+  },
+  "dependencies": {
+    "@azure/cosmos": "^4.1.1",
+    "@azure/storage-blob": "^12.24.0",
+    "@napi-rs/canvas": "^0.1.100",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "exceljs": "^4.4.0",
+    "jsqr": "^1.4.0",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
+    "tesseract.js": "^6.0.1",
+    "unpdf": "^1.9.1"
+  }
+}

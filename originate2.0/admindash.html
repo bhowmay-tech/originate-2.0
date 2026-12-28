@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Command Center · ORIGINATE 2.0</title>
+<link rel="icon" href="assets/origin-logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/command.css">
+</head>
+<body>
+<canvas id="logo3dBg" aria-hidden="true"></canvas>
+<!-- LOGIN GATE -->
+<div class="gate-wrap" id="gateWrap" hidden>
+  <form class="gate" id="loginForm" novalidate>
+    <div class="logo3d-stage" title="ORIGIN 3D Emblem">
+      <canvas class="logo3d-badge" aria-label="ORIGIN 3D logo"></canvas>
+    </div>
+    <h1>COMMAND CENTER</h1>
+    <p>ORIGINATE 2.0 organizers, volunteers &amp; judges.</p>
+    <div class="fg"><label for="lEmail">Email</label><input class="inp" type="email" id="lEmail" autocomplete="username" required></div>
+    <div class="fg"><label for="lPass">Password</label><div class="pw-wrap"><input class="inp" type="password" id="lPass" autocomplete="current-password" required><button type="button" id="pwToggle">Show</button></div></div>
+    <p class="lerr" id="lErr" role="alert" hidden></p>
+    <button class="btn solid" type="submit" id="lBtn" style="width:100%;min-height:44px">Sign in to Command Center</button>
+    <div style="display:flex;justify-content:space-between;margin-top:16px;font-size:12px;color:var(--dim)">
+      <a href="volunteer.html" style="text-decoration:underline">Volunteer Desk</a>
+      <a href="judge.html" style="text-decoration:underline">Judge Portal</a>
+      <a href="index.html" style="text-decoration:underline">Public Site</a>
+    </div>
+  </form>
+</div>
+
+<!-- APP SHELL -->
+<div class="app-shell" id="appShell" hidden>
+  <div class="sb-backdrop" id="sbBackdrop"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-head">
+      <a class="sb-brand" href="#overview" onclick="nav('overview');return false">
+        <img src="assets/origin-logo.png" alt="ORIGIN">
+        <b>ORIGINATE 2.0</b>
+        <span>OPS</span>
+      </a>
+      <button class="sb-toggle" id="sbCollapse" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">‹</button>
+    </div>
+    <nav class="sb-nav" id="sbNav" aria-label="Command Center Navigation"></nav>
+    <div class="sb-foot">
+      <div class="avatar" id="uAvatar">SA</div>
+      <div class="sb-foot-txt"><b id="uName">Admin</b><small id="uRole">super_admin</small></div>
+      <button class="btn sm" id="logoutBtn" type="button" title="Sign out" aria-label="Sign out" style="padding:4px 7px">⎋</button>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="tb-left">
+        <button class="mob-menu" id="mobMenuBtn" type="button" aria-label="Open menu">☰</button>
+        <span class="tb-title" id="pageTitle">LIVE COMMAND CENTER</span>
+      </div>
+      <div class="tb-right">
+        <span class="net-pill" id="netPill"><i></i><span id="netTxt">Live</span></span>
+        <a class="btn sm" href="volunteer.html" title="Mobile Volunteer Desk">Scanner</a>
+        <a class="btn sm" href="judge.html" title="Judge Portal">Judge</a>
+        <button class="btn sm" id="globalRefresh" type="button">↻ Refresh</button>
+      </div>
+    </header>
+    <main class="content" id="viewRoot" aria-live="polite"></main>
+  </div>
+</div>
+
+<!-- SHARED MODAL & DRAWER -->
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" hidden>
+  <div class="modal-hd"><h3 id="modalTitle">Dialog</h3><button class="btn sm" id="modalClose" type="button">✕</button></div>
+  <div class="modal-bd" id="modalBody"></div>
+  <div class="modal-ft" id="modalFoot"></div>
+</div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" hidden>
+  <div class="modal-hd"><h3 id="drawerTitle">Details</h3><button class="btn sm" id="drawerClose" type="button">✕</button></div>
+  <div class="modal-bd" id="drawerBody" style="flex:1"></div>
+  <div class="modal-ft" id="drawerFoot"></div>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/origin-logo3d.js"></script>
+<script src="js/jsQR.js"></script>
+<script src="js/command-icons.js"></script>
+<script src="js/command-core.js"></script>
+<script src="js/command-ops.js"></script>
+<script src="js/command-judging.js"></script>
+</body>
+</html>

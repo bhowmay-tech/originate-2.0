@@ -1,0 +1,10 @@
+node_modules/
+.localdata/
+.localdata-ops-test/
+database/*.db
+database/*.db-wal
+database/*.db-shm
+database/backups/
+.env
+.env.local
+.vercel
