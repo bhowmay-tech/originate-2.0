@@ -13,6 +13,7 @@ const nowIso = () => new Date().toISOString();
 function filesDir() {
   const base = process.env.LOCAL_DATA_DIR
     ? path.resolve(process.env.LOCAL_DATA_DIR)
+    : process.env.VERCEL ? path.join("/tmp", "originate-data")
     : path.join(__dirname, "..", "..", ".localdata");
   const dir = path.join(base, "abstracts");
   fs.mkdirSync(dir, { recursive: true });

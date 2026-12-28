@@ -14,18 +14,40 @@ catch (e) { bootError = e; console.error("Backend failed to start:", e); }
 
 const send = (res, code, obj) => { res.statusCode = code; res.setHeader("Content-Type", "application/json; charset=utf-8"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(obj)); };
 
-/* GET /api/health — shows which settings this deployment can see (never their values) and whether Azure answers */
+/* GET /api/health — shows active database mode (Turso permanent SQLite, Azure, or local preview) and connectivity */
 async function health(req, res) {
   const has = k => !!(process.env[k] && String(process.env[k]).trim());
+  const mode = process.env.TURSO_DATABASE_URL ? "turso"
+    : (process.env.COSMOS_CONNECTION && process.env.STORAGE_CONNECTION) ? "azure"
+    : process.env.ALLOW_PREVIEW_SQLITE === "1" ? "preview_sqlite" : "unconfigured";
+  const out = { ok: false, mode, persistent: mode === "turso" || mode === "azure", database: "not checked", fileStorage: "not checked" };
+  if (bootError) { out.database = out.fileStorage = "backend failed to start: " + bootError.message; return send(res, 500, out); }
+  if (mode === "turso") {
+    try {
+      const store = require("./_lib/store");
+      await store.listDocs("config");
+      out.database = "connected (Turso permanent SQLite)";
+      out.fileStorage = "connected (SQLite file_blobs)";
+      out.ok = has("ADMIN_EMAIL") && has("ADMIN_PASSWORD_HASH") && has("SESSION_SECRET");
+      return send(res, out.ok ? 200 : 500, out);
+    } catch (e) {
+      out.database = "error: " + String(e.message || e).slice(0, 220);
+      return send(res, 500, out);
+    }
+  }
+  if (mode === "preview_sqlite") {
+    out.database = "connected (ephemeral /tmp SQLite — NOT permanent on Vercel)";
+    out.fileStorage = "ephemeral /tmp";
+    out.ok = has("ADMIN_EMAIL") && has("ADMIN_PASSWORD_HASH") && has("SESSION_SECRET");
+    return send(res, out.ok ? 200 : 500, out);
+  }
   const REQUIRED = ["COSMOS_CONNECTION","STORAGE_CONNECTION","ADMIN_EMAIL","ADMIN_PASSWORD_HASH","SESSION_SECRET","PAYMENT_UPI_ID"];
   const env = {};
   for (const k of REQUIRED) env[k] = has(k) ? "set" : "MISSING";
   env.PAYMENT_PAYEE_NAME = has("PAYMENT_PAYEE_NAME") ? "set" : "optional (using ORIGIN SPEC)";
-  const out = { ok: false, env, database: "not checked", fileStorage: "not checked" };
+  out.env = env;
   const why = e => ((e && (e.code || e.statusCode || e.name)) || "") + " " + String((e && e.message) || e).split("\n")[0].slice(0, 220);
   const limit = (p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(what + " did not answer within 10 s (wrong account name, region blocked, or firewall)")), 10000))]);
-  if (bootError) { out.database = out.fileStorage = "backend failed to start: " + bootError.message; return send(res, 500, out); }
-  // database (Cosmos DB) and file storage (Blob) are checked in parallel
   await Promise.all([(async () => { try {
     const { CosmosClient } = require("@azure/cosmos");
     const c = new CosmosClient(process.env.COSMOS_CONNECTION);
@@ -151,10 +173,11 @@ module.exports = (req, res) => {
   if (path === "/api/health") return health(req, res);
   if (bootError) {
     let hint = "";
-    if (/STORAGE|Blob|SAS|DefaultEndpointsProtocol|Invalid URL/i.test(bootError.message)) hint = " Check STORAGE_CONNECTION in Vercel: copy the full 'Connection string' from Azure → Storage account → Access keys → key1 (it must end with EndpointSuffix=core.windows.net), then redeploy.";
+    if (/COSMOS_CONNECTION and STORAGE_CONNECTION/i.test(bootError.message)) hint = " Add COSMOS_CONNECTION and STORAGE_CONNECTION (or ALLOW_PREVIEW_SQLITE=1 for temporary demo mode) in Vercel → Settings → Environment Variables, then redeploy.";
+    else if (/STORAGE|Blob|SAS|DefaultEndpointsProtocol|Invalid URL/i.test(bootError.message)) hint = " Check STORAGE_CONNECTION in Vercel: copy the full 'Connection string' from Azure → Storage account → Access keys → key1, then redeploy.";
     else if (/Cosmos|connection string/i.test(bootError.message)) hint = " Check COSMOS_CONNECTION in Vercel: copy the full 'PRIMARY CONNECTION STRING' from Azure → Cosmos DB → Keys, then redeploy.";
     else hint = " Fix the settings in Vercel, then redeploy.";
-    return send(res, 500, { error: "The server isn't set up yet: " + bootError.message + "." + hint });
+    return send(res, 500, { error: "The server isn't set up yet: " + bootError.message.replace(/\.+$/, "") + "." + hint });
   }
   const route = ROUTES[path];
   if (!route) { res.statusCode = 404; res.setHeader("Content-Type", "application/json"); return res.end('{"error":"Not found"}'); }

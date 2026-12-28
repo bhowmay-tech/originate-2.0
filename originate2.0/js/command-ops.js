@@ -86,62 +86,149 @@ CC.views.checklist = async root => {
   await load();
 };
 
-/* ---------------- 5. ACCOMMODATION MANAGEMENT ---------------- */
+/* ---------------- 5. ACCOMMODATION MANAGEMENT (GIRLS & BOYS + REQUESTS) ---------------- */
 CC.views.accommodation = async root => {
-  let tab = "teams", q = "";
+  let tab = "requests", reqGender = "all", reqStatus = "all", q = "";
+  const gBadge = g => g === "girls"
+    ? `<span class="pill purp">Girls</span>`
+    : g === "boys"
+    ? `<span class="pill info">Boys</span>`
+    : `<span class="pill warn">Pick section</span>`;
+
+  const roomCard = r => {
+    const pct = r.capacity ? Math.round((r.occupied / r.capacity) * 100) : 0;
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div><b style="font-size:17px">Room ${CC.esc(r.roomNumber)}</b><small style="display:block;color:var(--dim)">${CC.esc(r.block || (r.category==="girls"?"Girls Hostel":"Boys Hostel"))} ${gBadge(r.category)}</small></div>
+        <span class="pill ${r.available === 0 ? "err" : "ok"}">${r.occupied}/${r.capacity}</span>
+      </div>
+      <div class="prog-bar ${pct>=100?"err":pct>=75?"warn":"ok"}" style="margin:10px 0"><i style="width:${pct}%"></i></div>
+      <div style="display:grid;gap:5px;font-size:12px">${r.allocations.length ? r.allocations.map(a => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)">
+          <span>${CC.esc(a.participantName)} <small style="display:inline;color:var(--dim)">(${CC.esc(a.teamId)})</small></span>
+          <div style="display:flex;gap:4px">
+            ${a.checkInAt ? `<span class="pill ok" style="font-size:9px">IN</span>` : `<button class="btn sm" style="padding:2px 6px;min-height:24px" data-cio="${r.id}:${a.teamDocId}:${a.memberIndex}:checkin">Check-in</button>`}
+            ${a.checkInAt && !a.checkOutAt ? `<button class="btn sm warn" style="padding:2px 6px;min-height:24px" data-cio="${r.id}:${a.teamDocId}:${a.memberIndex}:checkout">Out</button>` : ""}
+          </div>
+        </div>`).join("") : `<small style="color:var(--dim)">Empty room (${r.available} slots free)</small>`}</div>
+      <div style="display:flex;gap:6px;margin-top:12px"><button class="btn sm" data-redit="${r.id}">Edit</button><button class="btn sm no" data-rdel="${r.id}">Delete</button></div>
+    </div>`;
+  };
+
   const load = async () => {
     const data = await CC.api("/api/ops/rooms");
     CC.state.rooms = data.rooms || [];
     const s = data.summary;
-    const teams = (data.teams || []).filter(t => !q || [t.teamId, t.teamName, ...t.members.map(m => `${m.name} ${m.roomNumber || ""}`)].join(" ").toLowerCase().includes(q.toLowerCase()));
+    const gs = s.girls || { requested:0, pending:0, confirmed:0, roomCap:0, roomOcc:0, availableSlots:0, roomCount:0 };
+    const bs = s.boys || { requested:0, pending:0, confirmed:0, roomCap:0, roomOcc:0, availableSlots:0, roomCount:0 };
+    const matchQ = str => !q || str.toLowerCase().includes(q.toLowerCase());
+    const requests = (data.requests || []).filter(r =>
+      (reqGender === "all" || r.gender === reqGender) &&
+      (reqStatus === "all" || r.status === reqStatus) &&
+      matchQ([r.teamId, r.teamName, r.name, r.college, r.roomNumber || "", r.mobile || ""].join(" "))
+    );
+    const teams = (data.teams || []).filter(t => matchQ([t.teamId, t.teamName, ...t.members.map(m => `${m.name} ${m.roomNumber || ""} ${m.gender}`)].join(" ")));
+
+    const renderSection = cat => {
+      const st = cat === "girls" ? gs : bs;
+      const rooms = CC.state.rooms.filter(r => r.category === cat);
+      const secReqs = (data.requests || []).filter(r => r.gender === cat && matchQ([r.teamId, r.teamName, r.name, r.roomNumber || ""].join(" ")));
+      const label = cat === "girls" ? "GIRLS" : "BOYS";
+      const accent = cat === "girls" ? "accent-purp" : "accent-info";
+      return `
+        <div class="kpi-grid">
+          <div class="kpi ${accent}"><div class="kpi-lbl">${label} Requests</div><div class="kpi-val">${st.requested}</div><div class="kpi-sub">${st.pending} pending approval</div></div>
+          <div class="kpi accent-ok"><div class="kpi-lbl">${label} Confirmed</div><div class="kpi-val">${st.confirmed}</div></div>
+          <div class="kpi"><div class="kpi-lbl">${label} Rooms</div><div class="kpi-val">${st.roomOcc} / ${st.roomCap}</div><div class="kpi-sub">${st.roomCount} room(s)</div></div>
+          <div class="kpi ${st.availableSlots ? "accent-ok" : "accent-err"}"><div class="kpi-lbl">Free Slots</div><div class="kpi-val">${st.availableSlots}</div></div>
+        </div>
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-hd"><h3>${label} Accommodation Requests (${secReqs.length})</h3><button class="btn sm solid" data-addcat="${cat}">+ Add ${cat==="girls"?"Girls":"Boys"} Room</button></div>
+          ${secReqs.length ? `<div class="tbl-wrap" style="border:0"><table class="tbl">
+            <thead><tr><th>Participant</th><th>Team</th><th>Contact</th><th>Room</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>${secReqs.map(r => `<tr>
+              <td><b>${CC.esc(r.name)}</b><small>${CC.esc(r.college || "")}${r.notes ? " · " + CC.esc(r.notes) : ""}</small></td>
+              <td><b>${CC.esc(r.teamId)}</b><small>${CC.esc(r.teamName)}</small></td>
+              <td><small>${CC.esc(r.mobile || "—")}</small></td>
+              <td>${r.roomNumber ? `<b style="color:var(--ok)">Room ${CC.esc(r.roomNumber)}</b>` : `<span style="color:var(--dim)">Not assigned</span>`}</td>
+              <td><span class="pill ${r.status==="confirmed"?"ok":r.status==="pending"?"warn":"dim"}">${r.status.replace("_"," ")}</span></td>
+              <td><div style="display:flex;gap:5px"><button class="btn sm solid" data-allocone="${r.teamDocId}:${r.memberIndex}:${cat}">${r.roomNumber?"Reassign":"Assign Room"}</button><button class="btn sm no" data-rejectreq="${r.teamDocId}:${r.memberIndex}">Clear</button></div></td>
+            </tr>`).join("")}</tbody>
+          </table></div>` : `<p class="empty" style="padding:18px">No ${cat} accommodation requests yet.</p>`}
+        </div>
+        <h3 style="font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:14px 0 10px">${label} Hostel Rooms (${rooms.length})</h3>
+        <div class="grid3">${rooms.length ? rooms.map(roomCard).join("") : `<div class="card empty" style="grid-column:1/-1">No ${cat} rooms added yet. Click <b>+ Add ${cat==="girls"?"Girls":"Boys"} Room</b>.</div>`}</div>`;
+    };
+
     root.innerHTML = `
       <div class="page-hd">
-        <div><h2>ACCOMMODATION MANAGEMENT</h2><p>Strict room capacity enforcement, check-in/check-out tracking &amp; restricted organizer-only participant records.</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn solid" id="addRoomBtn">+ Add Room</button><a class="btn" href="/api/ops/export?type=accommodation&format=xlsx">Excel</a></div>
+        <div><h2>ACCOMMODATION MANAGEMENT</h2><p>Separate <b>Girls</b> &amp; <b>Boys</b> hostel sections, live accommodation request queue, gender-validated allocation &amp; check-in/check-out tracking.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" data-addcat="girls">+ Girls Room</button>
+          <button class="btn" data-addcat="boys">+ Boys Room</button>
+          <button class="btn solid" id="addReqBtn">+ Add Request</button>
+          <a class="btn" href="/api/ops/export?type=accommodation&format=xlsx">Excel</a>
+        </div>
       </div>
+
       <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-lbl">Requiring Stay</div><div class="kpi-val">${s.totalReq}</div><div class="kpi-sub">participants</div></div>
-        <div class="kpi accent-ok"><div class="kpi-lbl">Confirmed</div><div class="kpi-val">${s.totalConfirmed}</div></div>
-        <div class="kpi accent-info"><div class="kpi-lbl">Rooms Occupied</div><div class="kpi-val">${s.totalOcc} / ${s.totalCap}</div></div>
-        <div class="kpi ${s.availableSlots ? "accent-ok" : "accent-err"}"><div class="kpi-lbl">Available Slots</div><div class="kpi-val">${s.availableSlots}</div></div>
+        <div class="kpi accent-warn"><div class="kpi-lbl">Pending Requests</div><div class="kpi-val">${s.totalPending || 0}</div><div class="kpi-sub">of ${s.totalReq} total requests</div></div>
+        <div class="kpi accent-purp"><div class="kpi-lbl">Girls Stay</div><div class="kpi-val">${gs.confirmed}/${gs.requested}</div><div class="kpi-sub">${gs.availableSlots} free slots</div></div>
+        <div class="kpi accent-info"><div class="kpi-lbl">Boys Stay</div><div class="kpi-val">${bs.confirmed}/${bs.requested}</div><div class="kpi-sub">${bs.availableSlots} free slots</div></div>
+        <div class="kpi ${s.availableSlots ? "accent-ok" : "accent-err"}"><div class="kpi-lbl">Total Capacity</div><div class="kpi-val">${s.totalOcc} / ${s.totalCap}</div><div class="kpi-sub">${s.availableSlots} free overall</div></div>
       </div>
-      <div class="tabs"><button class="tab ${tab==="teams"?"act":""}" data-at="teams">Team Requirements</button><button class="tab ${tab==="rooms"?"act":""}" data-at="rooms">Rooms &amp; Occupancy (${CC.state.rooms.length})</button></div>
-      ${tab === "teams" ? `
+
+      <div class="tabs">
+        <button class="tab ${tab==="requests"?"act":""}" data-at="requests">Requests (${s.totalReq})</button>
+        <button class="tab ${tab==="girls"?"act":""}" data-at="girls">Girls Section (${gs.requested})</button>
+        <button class="tab ${tab==="boys"?"act":""}" data-at="boys">Boys Section (${bs.requested})</button>
+        <button class="tab ${tab==="teams"?"act":""}" data-at="teams">All Teams</button>
+      </div>
+
+      ${tab === "requests" ? `
+        <div class="toolbar">
+          <div class="search-box">${ico("search",14)}<input id="accQ" placeholder="Search participant, Team ID, room…" value="${CC.esc(q)}"></div>
+          <select class="sel" id="reqGFlt" style="width:auto"><option value="all">Girls &amp; Boys</option><option value="girls" ${reqGender==="girls"?"selected":""}>Girls only</option><option value="boys" ${reqGender==="boys"?"selected":""}>Boys only</option></select>
+          <select class="sel" id="reqSFlt" style="width:auto"><option value="all">All statuses</option><option value="pending" ${reqStatus==="pending"?"selected":""}>Pending</option><option value="confirmed" ${reqStatus==="confirmed"?"selected":""}>Confirmed</option></select>
+        </div>
+        <div class="tbl-wrap"><table class="tbl">
+          <thead><tr><th>Participant</th><th>Team</th><th>Section</th><th>Contact</th><th>Room</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>${requests.length ? requests.map(r => `<tr>
+            <td><b>${CC.esc(r.name)}</b><small>${CC.esc(r.college || "")}${r.notes ? " · " + CC.esc(r.notes) : ""}</small></td>
+            <td><b>${CC.esc(r.teamId)}</b><small>${CC.esc(r.teamName)}</small></td>
+            <td><select class="sel" style="width:auto;min-height:28px;padding:2px 6px;font-size:11.5px" data-setg="${r.teamDocId}:${r.memberIndex}">
+              ${r.gender==="girls"||r.gender==="boys"?"":`<option value="" selected disabled>Select…</option>`}
+              <option value="girls" ${r.gender==="girls"?"selected":""}>Girls</option>
+              <option value="boys" ${r.gender==="boys"?"selected":""}>Boys</option>
+            </select></td>
+            <td><small>${CC.esc(r.mobile || "—")}</small></td>
+            <td>${r.roomNumber ? `<b style="color:var(--ok)">${CC.esc(r.roomNumber)}</b>` : `<span style="color:var(--dim)">—</span>`}</td>
+            <td><span class="pill ${r.status==="confirmed"?"ok":r.status==="pending"?"warn":"dim"}">${r.status.replace("_"," ")}</span></td>
+            <td><div style="display:flex;gap:5px"><button class="btn sm solid" data-allocone="${r.teamDocId}:${r.memberIndex}:${r.gender}">${r.roomNumber?"Reassign":"Assign"}</button><button class="btn sm no" data-rejectreq="${r.teamDocId}:${r.memberIndex}">Remove</button></div></td>
+          </tr>`).join("") : `<tr><td colspan="7" class="empty">No accommodation requests match. Teams can request stay in the Team Dashboard → RSVP, or click <b>+ Add Request</b>.</td></tr>`}</tbody>
+        </table></div>`
+      : tab === "girls" ? renderSection("girls")
+      : tab === "boys" ? renderSection("boys")
+      : `
         <div class="toolbar"><div class="search-box">${ico("search",14)}<input id="accQ" placeholder="Search Team ID, participant or room…" value="${CC.esc(q)}"></div></div>
         <div class="tbl-wrap"><table class="tbl">
-          <thead><tr><th>Team</th><th>Participants &amp; Room Allocation</th><th>Action</th></tr></thead>
+          <thead><tr><th>Team</th><th>Participants &amp; Hostel Allocation</th><th>Action</th></tr></thead>
           <tbody>${teams.length ? teams.map(t => `<tr>
             <td><b>${CC.esc(t.teamId)}</b><small>${CC.esc(t.teamName)} · ${t.teamSize} mem</small></td>
             <td><div style="display:grid;gap:6px">${t.members.map(m => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 8px;border:1px solid var(--line);border-radius:6px">
-              <span><b>${CC.esc(m.name)}</b> <small style="display:inline;color:var(--dim)">${m.roomNumber ? `· Room ${CC.esc(m.roomNumber)}` : ""}</small></span>
+              <span><b>${CC.esc(m.name)}</b> ${gBadge(m.gender)} <small style="display:inline;color:var(--dim)">${m.roomNumber ? `· Room ${CC.esc(m.roomNumber)}` : ""}</small></span>
               <span class="pill ${m.status==="confirmed"?"ok":m.status==="pending"?"warn":"dim"}">${m.status.replace("_"," ")}</span>
             </div>`).join("")}</div></td>
-            <td><button class="btn sm solid" data-alloc="${t.teamDocId}">Allocate Room</button></td>
-          </tr>`).join("") : `<tr><td colspan="3" class="empty">No shortlisted teams require accommodation yet.</td></tr>`}</tbody>
-        </table></div>` : `
-        <div class="grid3">${CC.state.rooms.length ? CC.state.rooms.map(r => {
-          const pct = r.capacity ? Math.round((r.occupied / r.capacity) * 100) : 0;
-          return `<div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-              <div><b style="font-size:17px">Room ${CC.esc(r.roomNumber)}</b><small style="display:block;color:var(--dim)">${CC.esc(r.block || "Main Block")} · ${CC.esc(r.category)}</small></div>
-              <span class="pill ${r.available === 0 ? "err" : "ok"}">${r.occupied}/${r.capacity}</span>
-            </div>
-            <div class="prog-bar ${pct>=100?"err":pct>=75?"warn":"ok"}" style="margin:10px 0"><i style="width:${pct}%"></i></div>
-            <div style="display:grid;gap:5px;font-size:12px">${r.allocations.length ? r.allocations.map(a => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--line)">
-                <span>${CC.esc(a.participantName)} <small style="display:inline;color:var(--dim)">(${CC.esc(a.teamId)})</small></span>
-                <div style="display:flex;gap:4px">
-                  ${a.checkInAt ? `<span class="pill ok" style="font-size:9px">IN</span>` : `<button class="btn sm" style="padding:2px 6px;min-height:24px" data-cio="${r.id}:${a.teamDocId}:${a.memberIndex}:checkin">Check-in</button>`}
-                  ${a.checkInAt && !a.checkOutAt ? `<button class="btn sm warn" style="padding:2px 6px;min-height:24px" data-cio="${r.id}:${a.teamDocId}:${a.memberIndex}:checkout">Out</button>` : ""}
-                </div>
-              </div>`).join("") : `<small style="color:var(--dim)">Empty room (${r.available} slots free)</small>`}</div>
-            <div style="display:flex;gap:6px;margin-top:12px"><button class="btn sm" data-redit="${r.id}">Edit</button><button class="btn sm no" data-rdel="${r.id}">Delete</button></div>
-          </div>`;
-        }).join("") : `<div class="card empty" style="grid-column:1/-1">No rooms created yet. Click <b>+ Add Room</b> to begin.</div>`}</div>`}`;
+            <td><button class="btn sm solid" data-alloc="${t.teamDocId}">Allocate</button></td>
+          </tr>`).join("") : `<tr><td colspan="3" class="empty">No shortlisted teams yet.</td></tr>`}</tbody>
+        </table></div>`}`;
 
     CC.$$("[data-at]").forEach(b => b.onclick = () => { tab = b.dataset.at; load(); });
-    if (CC.$("#accQ")) CC.$("#accQ").oninput = e => { q = e.target.value; load(); };
-    CC.$("#addRoomBtn").onclick = () => openRoomModal();
+    if (CC.$("#accQ")) CC.$("#accQ").oninput = e => { q = e.target.value; load(); const inp = CC.$("#accQ"); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); };
+    if (CC.$("#reqGFlt")) CC.$("#reqGFlt").onchange = e => { reqGender = e.target.value; load(); };
+    if (CC.$("#reqSFlt")) CC.$("#reqSFlt").onchange = e => { reqStatus = e.target.value; load(); };
+    CC.$$("[data-addcat]").forEach(b => b.onclick = () => openRoomModal(null, b.dataset.addcat));
+    CC.$("#addReqBtn").onclick = () => openAddRequestModal(data.teams || []);
     CC.$$("[data-redit]").forEach(b => b.onclick = () => openRoomModal(CC.state.rooms.find(r => r.id === b.dataset.redit)));
     CC.$$("[data-rdel]").forEach(b => b.onclick = async () => {
       if (!CC.confirm2("rdel-" + b.dataset.rdel, "Click Delete again to remove room")) return;
@@ -153,19 +240,36 @@ CC.views.accommodation = async root => {
       await CC.api("/api/ops/rooms/checkinout", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ roomId, teamDocId, memberIndex: Number(memberIndex), action }) });
       CC.toast(`Marked ${action}`); load();
     });
+    CC.$$("[data-setg]").forEach(sel => sel.onchange = async () => {
+      const [teamDocId, memberIndex] = sel.dataset.setg.split(":");
+      await CC.api("/api/ops/rooms/status", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ teamDocId, memberIndex: Number(memberIndex), gender: sel.value }) });
+      CC.toast(`Moved to ${sel.value} section`); load();
+    });
+    CC.$$("[data-rejectreq]").forEach(b => b.onclick = async () => {
+      const [teamDocId, memberIndex] = b.dataset.rejectreq.split(":");
+      await CC.api("/api/ops/rooms/allocate", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ action:"unallocate", teamDocId, memberIndices: [Number(memberIndex)] }) });
+      await CC.api("/api/ops/rooms/status", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ teamDocId, memberIndex: Number(memberIndex), status: "not_required" }) });
+      CC.toast("Request removed"); load();
+    });
+    CC.$$("[data-allocone]").forEach(b => b.onclick = () => {
+      const [teamDocId, memberIndex, gender] = b.dataset.allocone.split(":");
+      const t = data.teams.find(x => x.teamDocId === teamDocId);
+      if (t) openAllocModal(t, Number(memberIndex), gender);
+    });
     CC.$$("[data-alloc]").forEach(b => b.onclick = () => {
       const t = data.teams.find(x => x.teamDocId === b.dataset.alloc);
-      openAllocModal(t);
+      if (t) openAllocModal(t);
     });
   };
 
-  function openRoomModal(r){
-    CC.openModal(r ? "EDIT ROOM" : "ADD ACCOMMODATION ROOM", `
+  function openRoomModal(r, presetCat){
+    const cat = r?.category === "boys" ? "boys" : r?.category === "girls" ? "girls" : (presetCat === "boys" ? "boys" : "girls");
+    CC.openModal(r ? "EDIT ROOM" : `ADD ${cat.toUpperCase()} ROOM`, `
       <div class="form-grid">
-        <div class="fg"><label>Room Number / Name *</label><input class="inp" id="rmNum" value="${CC.esc(r?.roomNumber || "")}" placeholder="e.g. A-204"></div>
+        <div class="fg"><label>Room Number / Name *</label><input class="inp" id="rmNum" value="${CC.esc(r?.roomNumber || "")}" placeholder="${cat==="girls"?"e.g. G-101":"e.g. B-204"}"></div>
         <div class="fg"><label>Capacity *</label><input class="inp" type="number" min="1" max="100" id="rmCap" value="${r?.capacity || 4}"></div>
-        <div class="fg"><label>Block / Hostel</label><input class="inp" id="rmBlk" value="${CC.esc(r?.block || "")}" placeholder="e.g. Boys Hostel A"></div>
-        <div class="fg"><label>Category</label><select class="sel" id="rmCat"><option value="boys" ${r?.category==="boys"?"selected":""}>Boys</option><option value="girls" ${r?.category==="girls"?"selected":""}>Girls</option><option value="mixed" ${r?.category==="mixed"?"selected":""}>Mixed / Team</option></select></div>
+        <div class="fg"><label>Block / Hostel</label><input class="inp" id="rmBlk" value="${CC.esc(r?.block || (cat==="girls"?"Girls Hostel":"Boys Hostel"))}" placeholder="${cat==="girls"?"Girls Hostel A":"Boys Hostel A"}"></div>
+        <div class="fg"><label>Section *</label><select class="sel" id="rmCat"><option value="girls" ${cat==="girls"?"selected":""}>Girls Hostel</option><option value="boys" ${cat==="boys"?"selected":""}>Boys Hostel</option></select></div>
       </div>`,
       `<button class="btn" onclick="CC.closeModal()">Cancel</button><button class="btn solid" id="rmSave">Save Room</button>`);
     CC.$("#rmSave").onclick = async () => {
@@ -176,12 +280,39 @@ CC.views.accommodation = async root => {
     };
   }
 
-  function openAllocModal(t){
+  function openAddRequestModal(teams){
+    CC.openModal("ADD ACCOMMODATION REQUEST", `
+      <div class="fg"><label>Select Team</label><select class="sel" id="rqTeam"><option value="">Choose team…</option>${teams.map(t => `<option value="${t.teamDocId}">${CC.esc(t.teamId)} · ${CC.esc(t.teamName)}</option>`).join("")}</select></div>
+      <div class="fg"><label>Select Participant</label><select class="sel" id="rqMem"><option value="">Choose team first…</option></select></div>
+      <div class="fg"><label>Hostel Section</label><select class="sel" id="rqGen"><option value="girls">Girls</option><option value="boys">Boys</option></select></div>
+      <div class="fg"><label>Notes (optional)</label><input class="inp" id="rqNote" placeholder="e.g. Early arrival / medical need"></div>`,
+      `<button class="btn" onclick="CC.closeModal()">Cancel</button><button class="btn solid" id="rqSave">Add Request</button>`);
+    CC.$("#rqTeam").onchange = () => {
+      const t = teams.find(x => x.teamDocId === CC.$("#rqTeam").value);
+      CC.$("#rqMem").innerHTML = t ? t.members.map(m => `<option value="${m.memberIndex}">${CC.esc(m.name)}</option>`).join("") : `<option value="">Choose team first…</option>`;
+    };
+    CC.$("#rqSave").onclick = async () => {
+      const teamDocId = CC.$("#rqTeam").value, memberIndex = CC.$("#rqMem").value;
+      if (!teamDocId || memberIndex === "") return CC.toast("Select a team and participant", true);
+      try {
+        await CC.api("/api/ops/rooms/status", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ teamDocId, memberIndex: Number(memberIndex), gender: CC.$("#rqGen").value, status: "pending", notes: CC.$("#rqNote").value }) });
+        CC.closeModal(); CC.toast("Accommodation request added"); load();
+      } catch (e) { CC.toast(e.message, true); }
+    };
+  }
+
+  function openAllocModal(t, onlyIdx, preferGender){
+    const matchingRooms = preferGender && (preferGender === "girls" || preferGender === "boys")
+      ? CC.state.rooms.filter(r => r.category === preferGender)
+      : CC.state.rooms.filter(r => r.category === "girls" || r.category === "boys");
     CC.openModal(`ALLOCATE · ${t.teamName}`, `
-      <div class="fg"><label>Select Room</label><select class="sel" id="alRoom"><option value="">Choose room…</option>${CC.state.rooms.map(r => `<option value="${r.id}">${CC.esc(r.roomNumber)} (${r.available} free of ${r.capacity})</option>`).join("")}</select></div>
+      <div class="fg"><label>Select ${preferGender==="girls"?"Girls ":preferGender==="boys"?"Boys ":""}Room</label>
+        <select class="sel" id="alRoom"><option value="">Choose room…</option>${matchingRooms.map(r => `<option value="${r.id}">${CC.esc(r.roomNumber)} [${r.category.toUpperCase()}] (${r.available} free of ${r.capacity})</option>`).join("")}</select>
+      </div>
       <div class="fg"><label>Select Participants</label>
         <div style="display:grid;gap:6px">${t.members.map(m => `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;cursor:pointer">
-          <input type="checkbox" data-am="${m.memberIndex}" ${m.required ? "checked" : ""}> <span>${CC.esc(m.name)} ${m.roomNumber ? `<small style="color:var(--ok)">(in ${CC.esc(m.roomNumber)})</small>` : ""}</span>
+          <input type="checkbox" data-am="${m.memberIndex}" ${(onlyIdx != null ? m.memberIndex === onlyIdx : m.required) ? "checked" : ""}>
+          <span>${CC.esc(m.name)} ${gBadge(m.gender)} ${m.roomNumber ? `<small style="color:var(--ok)">(in ${CC.esc(m.roomNumber)})</small>` : ""}</span>
         </label>`).join("")}</div>
       </div>`,
       `<button class="btn no" id="alClear">Unallocate Selected</button><button class="btn solid" id="alSave">Assign to Room</button>`);
@@ -242,9 +373,9 @@ CC.views.venues = async root => {
       }).join("") : `<div class="card empty" style="grid-column:1/-1">No venues yet. Create venues like "Main Auditorium" or "CS Lab 1".</div>`}</div>
 
       ${data.unallocated.length ? `<div class="card" style="margin-bottom:16px">
-        <div class="card-hd"><h3>Unallocated Shortlisted Teams (${data.unallocated.length})</h3></div>
+        <div class="card-hd"><h3>Unallocated Teams (${data.unallocated.length})</h3><small style="color:var(--dim)">Shortlisting / RSVP approval not required</small></div>
         <div style="display:grid;gap:8px">${data.unallocated.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-radius:7px">
-          <span><b>${CC.esc(t.teamId || t.ref)} · ${CC.esc(t.teamName)}</b> <small style="display:inline;color:var(--dim)">(${t.teamSize} mem · ${CC.esc(t.leaderName)})</small></span>
+          <span><b>${CC.esc(t.teamId || t.ref)} · ${CC.esc(t.teamName)}</b> <span class="pill ${t.round1==="approved"?"ok":t.round1==="rejected"?"err":"dim"}" style="margin-left:4px">${CC.esc((t.round1||"under_review").replace("_"," "))}</span> <small style="display:inline;color:var(--dim)">(${t.teamSize} mem · ${CC.esc(t.leaderName)})</small></span>
           <div style="display:flex;gap:6px"><select class="sel" style="width:auto;min-height:32px" data-vsel="${t.id}"><option value="">Assign venue…</option>${CC.state.venues.map(v => `<option value="${v.id}">${CC.esc(v.name)} (${v.available} free)</option>`).join("")}</select><button class="btn sm solid" data-vassign="${t.id}">Assign</button></div>
         </div>`).join("")}</div>
       </div>` : ""}

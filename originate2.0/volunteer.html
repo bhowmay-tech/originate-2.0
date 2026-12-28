@@ -149,7 +149,10 @@ async function boot(){
     $("#adminLink").hidden = !["super_admin","organizer"].includes(me.role);
     updateSyncUi();
     await loadVenues();
-  } catch {}
+  } catch (e) {
+    showGate();
+    if (e && e.message !== "auth") { $("#lErr").textContent = e.message; $("#lErr").hidden = false; }
+  }
 }
 
 async function loadVenues(){

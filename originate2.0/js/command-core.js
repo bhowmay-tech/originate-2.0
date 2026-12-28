@@ -209,7 +209,13 @@ CC.boot = async () => {
     updateNet();
     const h = location.hash.replace("#", "");
     await CC.nav(h && CC.views[h] ? h : "overview");
-  } catch {}
+  } catch (e) {
+    CC.showLogin();
+    if (e && !e.auth && e.message) {
+      const errEl = CC.$("#lErr");
+      if (errEl) { errEl.textContent = e.message; errEl.hidden = false; }
+    }
+  }
 };
 
 /* ---------------- 1. OVERVIEW: LIVE COMMAND CENTER ---------------- */

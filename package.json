@@ -3,7 +3,7 @@
   "private": true,
   "description": "ORIGIN website + ORIGINATE 2.0 portal (Vercel functions in /api, data in Azure Cosmos DB + Blob Storage)",
   "engines": {
-    "node": "26.x"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "node scripts/dev-server.js",
@@ -18,6 +18,7 @@
   "dependencies": {
     "@azure/cosmos": "^4.1.1",
     "@azure/storage-blob": "^12.24.0",
+    "@libsql/client": "^0.18.0",
     "@napi-rs/canvas": "^0.1.100",
     "@tesseract.js-data/eng": "^1.0.0",
     "exceljs": "^4.4.0",

@@ -128,7 +128,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); pass++; console.log("  ✓", m
   ok(r.status === 200 && r.jsonBody.duplicate === true, "double kit collection blocked");
 
   // 7. RSVP & Help Desk & Announcements
-  r = await h.teamRsvp(req("/api/team/rsvp", "POST", { teamName: t1.teamName, leaderName: t1.members[0].name, email: t1.leaderEmail, status: "confirmed", members: [{ needsAccommodation: true, dietary: "jain" }, { needsAccommodation: false, dietary: "veg" }, { needsAccommodation: false, dietary: "non_veg" }] }));
+  r = await h.teamRsvp(req("/api/team/rsvp", "POST", { teamName: t1.teamName, leaderName: t1.members[0].name, email: t1.leaderEmail, status: "confirmed", members: [{ needsAccommodation: true, gender: "boys", dietary: "jain" }, { needsAccommodation: false, dietary: "veg" }, { needsAccommodation: false, dietary: "non_veg" }] }));
   ok(r.status === 200 && r.jsonBody.rsvp.status === "confirmed", "team RSVP confirmed with food & accommodation needs");
 
   r = await h.teamTicket(req("/api/team/tickets", "POST", { teamName: t1.teamName, leaderName: t1.members[0].name, email: t1.leaderEmail, category: "wifi", priority: "high", description: "Router down near table 4" }));

@@ -175,8 +175,8 @@ table.tbl{width:100%;border-collapse:collapse;min-width:680px}
 .toast.err{background:var(--err);color:#120503}
 
 /* Login Gate */
-.gate-wrap{min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 25%,rgba(255,255,255,.06),transparent 60%),var(--bg)}
-.gate{width:min(420px,100%);border:1px solid var(--line2);border-radius:14px;background:rgba(12,12,11,.94);padding:30px 26px}
+.gate-wrap{min-height:100svh;display:flex;align-items:center;justify-content:center;padding:36px 20px;overflow-y:auto;background:radial-gradient(ellipse at 50% 25%,rgba(255,255,255,.06),transparent 60%),var(--bg)}
+.gate{width:min(420px,100%);margin:auto;border:1px solid var(--line2);border-radius:14px;background:rgba(12,12,11,.94);padding:28px 26px}
 .gate-logo{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:18px}
 .gate-logo img{height:38px}
 .gate h1{font-family:var(--disp);font-weight:400;font-size:36px;text-align:center;line-height:1}

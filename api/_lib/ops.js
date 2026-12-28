@@ -375,7 +375,7 @@ async function listVenues(req) {
       teams: vTeams,
     };
   });
-  return json(200, { venues: enriched, unallocated: session.r === "venue_volunteer" ? [] : teams.filter(t => t.round1 === "approved" && !t.venueId).map(t => ({ id: t.id, teamId: t.teamId, ref: t.ref, teamName: t.teamName, teamSize: t.teamSize, domain: t.domain, leaderName: t.members?.[0]?.name || "" })) });
+  return json(200, { venues: enriched, unallocated: session.r === "venue_volunteer" ? [] : teams.filter(t => !t.venueId).map(t => ({ id: t.id, teamId: t.teamId, ref: t.ref, teamName: t.teamName, teamSize: t.teamSize, domain: t.domain, round1: t.round1 || "under_review", rsvpStatus: t.rsvp?.status || "pending", leaderName: t.members?.[0]?.name || "" })) });
 }
 
 async function saveVenue(req) {
@@ -495,8 +495,9 @@ async function listRooms(req) {
     return { ...r, allocations: allocs, occupied: allocs.length, available: Math.max(0, (Number(r.capacity) || 0) - allocs.length) };
   });
 
-  // Build participant-wise accommodation needs list from teams
+  // Build participant-wise accommodation needs list AND flat requests queue (separated for Girls & Boys)
   const needs = [];
+  const requests = [];
   for (const t of teams) {
     const acc = t.accommodation || {};
     const rsvpMembers = t.rsvp?.members || [];
@@ -505,19 +506,29 @@ async function listRooms(req) {
       const alloc = room?.allocations.find(a => a.teamDocId === t.id && Number(a.memberIndex) === idx);
       const required = rsvpMembers[idx]?.needsAccommodation ?? acc.members?.[idx]?.required ?? acc.required ?? false;
       const status = alloc ? "confirmed" : (acc.members?.[idx]?.status || (required ? "pending" : "not_required"));
-      return {
+      const rawGender = rsvpMembers[idx]?.gender || acc.members?.[idx]?.gender || m.gender || (room?.category === "girls" ? "girls" : room?.category === "boys" ? "boys" : "unspecified");
+      const gender = rawGender === "female" || rawGender === "girls" ? "girls" : rawGender === "male" || rawGender === "boys" ? "boys" : "unspecified";
+      const rec = {
         memberIndex: idx,
         name: m.name,
         email: m.email,
         mobile: m.mobile,
         college: m.college,
+        gender,
         required: !!required,
         status,
+        notes: rsvpMembers[idx]?.notes || acc.members?.[idx]?.notes || "",
+        requestedAt: t.rsvp?.at || acc.members?.[idx]?.updatedAt || null,
         roomId: room?.id || null,
         roomNumber: room?.roomNumber || null,
+        roomCategory: room?.category || null,
         checkInAt: alloc?.checkInAt || null,
         checkOutAt: alloc?.checkOutAt || null,
       };
+      if (rec.required || rec.status === "pending" || rec.status === "confirmed") {
+        requests.push({ teamDocId: t.id, teamId: t.teamId || t.ref, teamName: t.teamName, leaderMobile: t.members?.[0]?.mobile || "", ...rec });
+      }
+      return rec;
     });
     if (t.round1 === "approved" || members.some(m => m.required || m.roomId)) {
       needs.push({
@@ -526,11 +537,35 @@ async function listRooms(req) {
       });
     }
   }
-  const totalReq = needs.reduce((s, t) => s + t.members.filter(m => m.required || m.status === "pending" || m.status === "confirmed").length, 0);
-  const totalConfirmed = needs.reduce((s, t) => s + t.members.filter(m => m.status === "confirmed").length, 0);
+  const sectionStats = cat => {
+    const rList = enrichedRooms.filter(r => r.category === cat);
+    const reqList = requests.filter(r => r.gender === cat);
+    const cap = rList.reduce((s, r) => s + (Number(r.capacity) || 0), 0);
+    const occ = rList.reduce((s, r) => s + r.occupied, 0);
+    return {
+      roomCount: rList.length, roomCap: cap, roomOcc: occ, availableSlots: Math.max(0, cap - occ),
+      requested: reqList.length,
+      pending: reqList.filter(r => r.status === "pending").length,
+      confirmed: reqList.filter(r => r.status === "confirmed").length,
+    };
+  };
+  const totalReq = requests.length;
+  const totalPending = requests.filter(r => r.status === "pending").length;
+  const totalConfirmed = requests.filter(r => r.status === "confirmed").length;
   const totalCap = enrichedRooms.reduce((s, r) => s + (Number(r.capacity) || 0), 0);
   const totalOcc = enrichedRooms.reduce((s, r) => s + r.occupied, 0);
-  return json(200, { rooms: enrichedRooms, teams: needs, summary: { totalReq, totalConfirmed, totalCap, totalOcc, availableSlots: Math.max(0, totalCap - totalOcc) } });
+  return json(200, {
+    rooms: enrichedRooms,
+    teams: needs,
+    requests,
+    summary: {
+      totalReq, totalPending, totalConfirmed, totalCap, totalOcc,
+      availableSlots: Math.max(0, totalCap - totalOcc),
+      girls: sectionStats("girls"),
+      boys: sectionStats("boys"),
+      unassignedGender: requests.filter(r => r.gender === "unspecified").length,
+    },
+  });
 }
 
 async function saveRoom(req) {
@@ -541,23 +576,27 @@ async function saveRoom(req) {
   const capacity = Number(b.capacity);
   if (!roomNumber) return json(400, { error: "Room number/name is required." });
   if (!Number.isInteger(capacity) || capacity < 1 || capacity > 100) return json(400, { error: "Room capacity must be between 1 and 100." });
+  const rawCat = clean(b.category, 30).toLowerCase();
+  if (!["girls", "boys"].includes(rawCat)) {
+    return json(400, { error: "Accommodation room category must be either 'girls' or 'boys'. No other category is allowed." });
+  }
   if (b.id) {
     const existing = await store.getDoc("room", b.id);
     if (!existing) return json(404, { error: "Room not found." });
     const occ = (existing.allocations || []).length;
     if (capacity < occ) return json(409, { error: `Cannot reduce room capacity below current occupants (${occ}).` });
-    const updated = await store.updateDoc("room", { ...existing, roomNumber, block: clean(b.block, 60), category: clean(b.category, 30) || "mixed", capacity, notes: clean(b.notes, 300) });
-    await auditLog(session, "room.update", "room", b.id, `Updated room ${roomNumber} (capacity ${capacity})`);
+    const updated = await store.updateDoc("room", { ...existing, roomNumber, block: clean(b.block, 60), category: rawCat, capacity, notes: clean(b.notes, 300) });
+    await auditLog(session, "room.update", "room", b.id, `Updated room ${roomNumber} (${rawCat}, capacity ${capacity})`);
     return json(200, { room: updated });
   }
   const doc = {
     id: `rm-${crypto.randomUUID().slice(0, 8)}`,
-    roomNumber, block: clean(b.block, 60), category: clean(b.category, 30) || "mixed",
+    roomNumber, block: clean(b.block, 60), category: rawCat,
     capacity, notes: clean(b.notes, 300), allocations: [],
     createdBy: session.e,
   };
   await store.createDoc("room", doc);
-  await auditLog(session, "room.create", "room", doc.id, `Created room ${roomNumber} (capacity ${capacity})`);
+  await auditLog(session, "room.create", "room", doc.id, `Created room ${roomNumber} (${rawCat}, capacity ${capacity})`);
   return json(201, { room: doc });
 }
 
@@ -604,6 +643,20 @@ async function allocateRoom(req) {
 
   if (!roomId) return json(400, { error: "Select a room." });
 
+  // Validate Girls/Boys hostel separation before modifying allocations
+  const targetRoom = await store.getDoc("room", roomId);
+  if (!targetRoom) return json(404, { error: "Room not found." });
+  if (!["girls", "boys"].includes(targetRoom.category)) {
+    return json(409, { error: "Only 'girls' and 'boys' accommodation rooms are allowed." });
+  }
+  for (const i of indices) {
+    const g = team.rsvp?.members?.[i]?.gender || team.accommodation?.members?.[i]?.gender || "unspecified";
+    const normG = g === "female" || g === "girls" ? "girls" : g === "male" || g === "boys" ? "boys" : "unspecified";
+    if (normG !== "unspecified" && normG !== targetRoom.category) {
+      return json(409, { error: `Cannot allocate ${team.members[i]?.name || "participant"} (${normG}) to ${targetRoom.category} room ${targetRoom.roomNumber}.` });
+    }
+  }
+
   // Remove from any previous rooms first to prevent double-booking
   const allRooms = await store.listDocs("room");
   for (const r of allRooms) {
@@ -633,7 +686,8 @@ async function allocateRoom(req) {
   team.accommodation ||= {};
   team.accommodation.members ||= {};
   indices.forEach(i => {
-    team.accommodation.members[i] = { required: true, status: "confirmed", roomId: savedRoom.id, roomNumber: savedRoom.roomNumber };
+    const prevG = team.accommodation.members[i]?.gender || team.rsvp?.members?.[i]?.gender || (savedRoom.category === "girls" || savedRoom.category === "boys" ? savedRoom.category : "unspecified");
+    team.accommodation.members[i] = { required: true, status: "confirmed", gender: prevG, roomId: savedRoom.id, roomNumber: savedRoom.roomNumber };
   });
   await store.updateTeam(team);
   await auditLog(session, "room.allocate", "room", savedRoom.id, `Allocated ${indices.length} member(s) of ${team.teamName} to room ${savedRoom.roomNumber}`);
@@ -667,17 +721,34 @@ async function updateAccommodationStatus(req) {
   let b; try { b = await req.json(); } catch { return json(400, { error: "Bad request." }); }
   const team = b.teamDocId && await store.getTeam(b.teamDocId);
   if (!team) return json(404, { error: "Team not found." });
-  const status = ["pending", "confirmed", "not_required"].includes(b.status) ? b.status : "pending";
   const idx = Number(b.memberIndex);
+  const existing = team.accommodation?.members?.[idx] || {};
+  const status = b.status ? (["pending", "confirmed", "not_required"].includes(b.status) ? b.status : "pending") : (existing.status || "pending");
+  const rawG = b.gender ?? existing.gender ?? team.rsvp?.members?.[idx]?.gender;
+  let gender;
+  if (b.gender !== undefined) {
+    const lowerG = String(b.gender || "").toLowerCase();
+    if (lowerG === "female" || lowerG === "girls") gender = "girls";
+    else if (lowerG === "male" || lowerG === "boys") gender = "boys";
+    else return json(400, { error: "Hostel section must be either 'girls' or 'boys'." });
+  } else {
+    gender = rawG === "female" || rawG === "girls" ? "girls" : rawG === "male" || rawG === "boys" ? "boys" : "unspecified";
+  }
   team.accommodation ||= {};
   team.accommodation.members ||= {};
   team.accommodation.members[idx] = {
-    ...(team.accommodation.members[idx] || {}),
+    ...existing,
     required: status !== "not_required",
     status,
+    gender,
+    notes: b.notes !== undefined ? clean(b.notes, 200) : (existing.notes || ""),
+    updatedAt: new Date().toISOString(),
   };
+  if (team.rsvp?.members?.[idx] && b.gender !== undefined) {
+    team.rsvp.members[idx].gender = gender;
+  }
   await store.updateTeam(team);
-  await auditLog(session, "accommodation.status", "team", team.id, `Set accommodation for ${team.teamName} member #${idx + 1} to ${status}`);
+  await auditLog(session, "accommodation.status", "team", team.id, `Updated accommodation for ${team.teamName} member #${idx + 1} (${gender}, ${status})`);
   return json(200, { ok: true });
 }
 
@@ -1799,14 +1870,14 @@ async function exportReport(req) {
     })));
   } else if (type === "accommodation") {
     columns = [
-      { header: "Room", key: "room" }, { header: "Block", key: "block" }, { header: "Capacity", key: "cap" },
+      { header: "Section", key: "section" }, { header: "Room", key: "room" }, { header: "Block", key: "block" }, { header: "Capacity", key: "cap" },
       { header: "Team ID", key: "teamId" }, { header: "Team Name", key: "teamName" }, { header: "Participant", key: "name", width: 22 },
       { header: "Allocated At", key: "allocatedAt" }, { header: "Check-in", key: "checkInAt" }, { header: "Check-out", key: "checkOutAt" },
     ];
     const tMap = new Map(teams.map(t => [t.id, t]));
     rooms.forEach(r => (r.allocations || []).forEach(a => {
       const t = tMap.get(a.teamDocId);
-      rows.push({ room: r.roomNumber, block: r.block, cap: r.capacity, teamId: t?.teamId || t?.ref || "", teamName: t?.teamName || "", name: a.participantName, allocatedAt: a.allocatedAt, checkInAt: a.checkInAt || "", checkOutAt: a.checkOutAt || "" });
+      rows.push({ section: r.category === "girls" ? "Girls" : "Boys", room: r.roomNumber, block: r.block, cap: r.capacity, teamId: t?.teamId || t?.ref || "", teamName: t?.teamName || "", name: a.participantName, allocatedAt: a.allocatedAt, checkInAt: a.checkInAt || "", checkOutAt: a.checkOutAt || "" });
     }));
   } else if (type === "venues") {
     const allowedTeams = teams.filter(t => (!venueFilter || t.venueId === venueFilter) && (!redactPii || !session.v?.length || session.v.includes(t.venueId)));
@@ -1933,6 +2004,7 @@ async function enrichTeamView(team, baseView) {
       members: (team.members || []).map((m, i) => ({
         memberIndex: i, name: m.name,
         needsAccommodation: !!team.rsvp?.members?.[i]?.needsAccommodation,
+        gender: team.rsvp?.members?.[i]?.gender || team.accommodation?.members?.[i]?.gender || "unspecified",
         dietary: team.rsvp?.members?.[i]?.dietary || "veg",
         notes: team.rsvp?.members?.[i]?.notes || "",
       })),
@@ -1941,6 +2013,7 @@ async function enrichTeamView(team, baseView) {
     accommodation: {
       members: (team.members || []).map((m, i) => ({
         memberIndex: i, name: m.name,
+        gender: team.accommodation?.members?.[i]?.gender || team.rsvp?.members?.[i]?.gender || "unspecified",
         status: team.accommodation?.members?.[i]?.status || (team.rsvp?.members?.[i]?.needsAccommodation ? "pending" : "not_required"),
         roomNumber: team.accommodation?.members?.[i]?.roomNumber || null,
       })),
@@ -1974,15 +2047,23 @@ async function submitRsvp(req, findTeamFor, clientIp) {
     return json(409, { error: "The RSVP deadline has passed. Contact the organizers for help." });
   }
   const status = ["confirmed", "declined"].includes(b.status) ? b.status : "confirmed";
-  const members = (team.members || []).map((m, i) => {
+  const members = [];
+  for (let i = 0; i < (team.members || []).length; i++) {
     const incoming = b.members?.[i] || {};
-    return {
+    const needsAcc = !!incoming.needsAccommodation;
+    const rawG = String(incoming.gender || "").toLowerCase();
+    const gender = rawG === "female" || rawG === "girls" ? "girls" : rawG === "male" || rawG === "boys" ? "boys" : "unspecified";
+    if (needsAcc && gender === "unspecified") {
+      return json(400, { error: `Select Girls or Boys hostel section for ${team.members[i]?.name || `member #${i + 1}`}.` });
+    }
+    members.push({
       memberIndex: i,
-      needsAccommodation: !!incoming.needsAccommodation,
+      needsAccommodation: needsAcc,
+      gender,
       dietary: ["veg", "non_veg", "vegan", "jain"].includes(incoming.dietary) ? incoming.dietary : "veg",
       notes: clean(incoming.notes, 200),
-    };
-  });
+    });
+  }
   team.rsvp = { status, at: new Date().toISOString(), members };
   team.accommodation ||= {};
   team.accommodation.members ||= {};
@@ -1990,8 +2071,13 @@ async function submitRsvp(req, findTeamFor, clientIp) {
     if (!team.accommodation.members[m.memberIndex]?.roomId) {
       team.accommodation.members[m.memberIndex] = {
         required: m.needsAccommodation,
+        gender: m.gender,
         status: m.needsAccommodation ? "pending" : "not_required",
+        notes: m.notes,
+        updatedAt: new Date().toISOString(),
       };
+    } else {
+      team.accommodation.members[m.memberIndex].gender = m.gender;
     }
   });
   await store.updateTeam(team);

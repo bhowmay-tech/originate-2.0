@@ -230,7 +230,7 @@ footer .brand img.s{height:76px!important}
 .ann-item h4{font-size:15px;font-weight:600}
 .ann-item p{font-size:13.5px;color:var(--dim);margin-top:4px;white-space:pre-line}
 .ann-item small{font-size:11px;color:var(--dim);display:block;margin-top:6px}
-.rsvp-row{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px;align-items:center;border:1px solid var(--line);padding:12px;margin-top:10px;background:#0a0a09}
+.rsvp-row{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:10px;align-items:center;border:1px solid var(--line);padding:12px;margin-top:10px;background:#0a0a09}
 .rsvp-row select,.rsvp-row input[type=text]{min-height:38px;padding:6px 9px;background:#050505;border:1px solid var(--faint);font-size:13.5px}
 .cert-card{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line);padding:16px;margin-top:12px;background:#0c0c0b}
 @media (max-width:640px){.rsvp-row{grid-template-columns:1fr}}
@@ -402,15 +402,16 @@ function renderLogistics(){
     ${t.venue ? `<div class="kv2" style="margin-bottom:16px"><span>Assigned Venue</span><div><b>${esc(t.venue.name)}</b> ${t.venue.building ? "· " + esc(t.venue.building) : ""}</div></div>` : ""}
     <div style="margin-top:16px">
       <b style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)">Accommodation Allocation Status</b>
-      <div class="kv2" style="margin-top:8px">${acc.map(a => `<span>${esc(a.name)}</span><div>${a.roomNumber ? `<b style="color:var(--ok)">Room ${esc(a.roomNumber)} (Confirmed)</b>` : a.status === "pending" ? `<span style="color:var(--wait)">Pending room assignment</span>` : `<span style="color:var(--dim)">Not required</span>`}</div>`).join("")}</div>
+      <div class="kv2" style="margin-top:8px">${acc.map(a => `<span>${esc(a.name)}${a.gender==="girls"?" (Girls)":a.gender==="boys"?" (Boys)":""}</span><div>${a.roomNumber ? `<b style="color:var(--ok)">Room ${esc(a.roomNumber)} (Confirmed)</b>` : a.status === "pending" ? `<span style="color:var(--wait)">Pending room assignment</span>` : `<span style="color:var(--dim)">Not required</span>`}</div>`).join("")}</div>
     </div>
     ${canRsvp ? `<form id="rsvpForm" style="margin-top:22px;border-top:1px solid var(--line);padding-top:16px">
       <div class="field" style="margin-top:0"><label for="rsvpStatus">Attendance Confirmation</label><select id="rsvpStatus" style="min-height:44px;padding:8px 10px;background:#0c0c0b;border:1.5px solid var(--faint)"><option value="confirmed" ${rsvp.status==="confirmed"?"selected":""}>Yes — we will attend ORIGINATE 2.0</option><option value="declined" ${rsvp.status==="declined"?"selected":""}>No — release our slot</option></select></div>
       <div style="margin-top:14px">${(rsvp.members || []).map((m, i) => `
         <div class="rsvp-row" data-ridx="${i}">
           <div><b>${esc(m.name)}</b><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);margin-top:4px;cursor:pointer"><input type="checkbox" data-acc ${m.needsAccommodation?"checked":""}> Needs accommodation</label></div>
+          <select data-gender aria-label="Hostel section for ${esc(m.name)}"><option value="" ${m.gender!=="girls"&&m.gender!=="boys"?"selected":""}>Select Girls / Boys</option><option value="girls" ${m.gender==="girls"?"selected":""}>Girls Hostel</option><option value="boys" ${m.gender==="boys"?"selected":""}>Boys Hostel</option></select>
           <select data-diet aria-label="Dietary preference for ${esc(m.name)}"><option value="veg" ${m.dietary==="veg"?"selected":""}>Vegetarian</option><option value="non_veg" ${m.dietary==="non_veg"?"selected":""}>Non-Vegetarian</option><option value="vegan" ${m.dietary==="vegan"?"selected":""}>Vegan</option><option value="jain" ${m.dietary==="jain"?"selected":""}>Jain</option></select>
-          <input type="text" data-note placeholder="Allergies / note" value="${esc(m.notes || "")}">
+          <input type="text" data-note placeholder="Allergies / stay note" value="${esc(m.notes || "")}">
         </div>`).join("")}</div>
       <div class="formerr" id="rsvpErr" hidden></div>
       <div class="actions" style="justify-content:flex-end"><button class="btn solid" type="submit" id="rsvpSave">Save RSVP</button></div>
@@ -421,9 +422,12 @@ function renderLogistics(){
       const btn = $("#rsvpSave"), err = $("#rsvpErr"); btn.disabled = true; err.hidden = true;
       const members = [...document.querySelectorAll(".rsvp-row")].map(row => ({
         needsAccommodation: row.querySelector("[data-acc]").checked,
+        gender: row.querySelector("[data-gender]").value,
         dietary: row.querySelector("[data-diet]").value,
         notes: row.querySelector("[data-note]").value,
       }));
+      const missingSec = members.find(m => m.needsAccommodation && m.gender !== "girls" && m.gender !== "boys");
+      if (missingSec) { err.textContent = "Please select Girls Hostel or Boys Hostel for every member needing accommodation."; err.hidden = false; btn.disabled = false; return; }
       try {
         const r = await fetch("/api/team/rsvp", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ ...cred, status: $("#rsvpStatus").value, members }) });
         const j = await r.json().catch(()=>({}));

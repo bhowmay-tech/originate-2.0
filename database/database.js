@@ -14,6 +14,7 @@ function resolveDbPath() {
   if (process.env.SQLITE_DB_PATH) return path.resolve(process.env.SQLITE_DB_PATH);
   if (process.env.DATABASE_PATH) return path.resolve(process.env.DATABASE_PATH);
   if (process.env.LOCAL_DATA_DIR) return path.join(path.resolve(process.env.LOCAL_DATA_DIR), "originate.db");
+  if (process.env.VERCEL) return path.join("/tmp", "originate.db");
   return DEFAULT_DB_PATH;
 }
 

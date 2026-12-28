@@ -580,7 +580,7 @@ footer .brand img.s{height:76px!important}
       <a href="#contact">Contact</a>
       <a href="verify.html">Verify</a>
       <a href="dashboard.html">Team dashboard</a>
-      <a class="btn sm ex-origin" href="admindash.html">Organizer</a>
+      <a class="btn sm ex-origin" href="/">Explore ORIGIN ↗</a>
       <a class="btn solid sm" href="register.html">Register now ↗</a>
     </nav>
     <button class="burger" id="burger" aria-label="Open menu" aria-expanded="false" aria-controls="links"><span></span></button>
@@ -1655,6 +1655,24 @@ const REELS = [
       }
     }
   } catch {}
+})();
+
+/* secret organizer access: Ctrl+Shift+O or triple-click footer copyright */
+(function(){
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "o") {
+      e.preventDefault();
+      location.href = "admindash.html";
+    }
+  });
+  let clicks = 0, timer = null;
+  const foot = document.querySelector("footer span");
+  if (foot) foot.addEventListener("click", () => {
+    clicks++;
+    clearTimeout(timer);
+    if (clicks >= 3) { clicks = 0; location.href = "admindash.html"; }
+    else timer = setTimeout(() => { clicks = 0; }, 1200);
+  });
 })();
 </script>
 </body>

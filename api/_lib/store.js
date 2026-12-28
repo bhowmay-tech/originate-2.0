@@ -339,13 +339,20 @@ function localStore() {
   };
 }
 
-if (!useAzure && process.env.VERCEL) {
-  // Vercel's disk is read-only and temporary: never fall back to local files there.
-  throw new Error("COSMOS_CONNECTION and STORAGE_CONNECTION must be set in Vercel → Settings → Environment Variables.");
+const useTurso = !!process.env.TURSO_DATABASE_URL;
+if (!useTurso && !useAzure && process.env.VERCEL && process.env.ALLOW_PREVIEW_SQLITE !== "1") {
+  // Vercel's disk is read-only and temporary: never fall back silently in production.
+  throw new Error("TURSO_DATABASE_URL (permanent cloud SQLite) or COSMOS_CONNECTION + STORAGE_CONNECTION must be set in Vercel → Settings → Environment Variables");
 }
-// Use Azure Cosmos DB + Blob when configured, otherwise relational SQLite (database/originate.db)
-// Set USE_JSON_STORE=1 only if you explicitly want the legacy JSON file fallback.
+// Priority:
+//   1. TURSO_DATABASE_URL  → Permanent Cloud SQLite (Turso / libSQL) — recommended for Vercel!
+//   2. COSMOS_CONNECTION + STORAGE_CONNECTION → Azure Cosmos DB + Blob Storage
+//   3. Local SQLite (database/originate.db locally, /tmp/originate.db only when ALLOW_PREVIEW_SQLITE=1)
 const useLegacyJson = process.env.USE_JSON_STORE === "1";
-const activeStore = useAzure ? azureStore() : useLegacyJson ? localStore() : require("./sqliteStore");
+const activeStore = useTurso
+  ? require("./tursoStore")()
+  : useAzure ? azureStore()
+  : useLegacyJson ? localStore()
+  : require("./sqliteStore");
 module.exports = activeStore;
-module.exports.mode = useAzure ? "azure" : useLegacyJson ? "local" : "sqlite";
+module.exports.mode = useTurso ? "turso" : useAzure ? "azure" : useLegacyJson ? "local" : "sqlite";

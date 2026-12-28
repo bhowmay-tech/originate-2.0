@@ -96,7 +96,10 @@ async function boot(){
     $("#gateWrap").hidden = true; $("#app").hidden = false;
     $("#adminLink").hidden = !["super_admin","organizer"].includes(me.role);
     await load();
-  } catch {}
+  } catch (e) {
+    $("#app").hidden = true; $("#gateWrap").hidden = false;
+    if (e && e.message !== "auth") { $("#lErr").textContent = e.message; $("#lErr").hidden = false; }
+  }
 }
 
 async function load(){

@@ -109,17 +109,19 @@ npm.cmd run db:restore -- database/backups/originate-<timestamp>.db
 | Environment | Recommended Database |
 |---|---|
 | Local development / persistent VM / Docker | SQLite (`database/originate.db` on a persistent mounted volume) |
-| **Vercel / Serverless** | **Do NOT use a local SQLite file** (serverless disk is ephemeral & read-only). Either configure **Azure Cosmos DB + Blob Storage** (`COSMOS_CONNECTION` + `STORAGE_CONNECTION`, supported natively in [api/_lib/store.js](api/_lib/store.js)) **OR** connect a persistent SQLite-compatible cloud DB such as **Turso / libSQL** via `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`. |
+| **Vercel / Serverless (Permanent SQLite)** | Set **`TURSO_DATABASE_URL`** + **`TURSO_AUTH_TOKEN`** from a free [Turso](https://turso.tech) cloud SQLite database in **Vercel → Settings → Environment Variables**. Uses [api/_lib/tursoStore.js](api/_lib/tursoStore.js) with the exact same 39-table schema plus `file_blobs` so registrations, PDFs, payment proofs, venues, attendance, scores, and certificates are **100% permanent** across refreshes, cold starts, and redeploys. |
+| **Vercel / Serverless (Azure Alternative)** | Set `COSMOS_CONNECTION` + `STORAGE_CONNECTION` in Vercel → Settings → Environment Variables. |
 
 ### Environment Variables Reference
 
 | Variable | Purpose |
 |---|---|
-| `SQLITE_DB_PATH` | Optional custom path for the SQLite file (default `database/originate.db`) |
+| `TURSO_DATABASE_URL` / `TURSO_AUTH_TOKEN` | **Recommended for Vercel:** Permanent serverless cloud SQLite (Turso / libSQL) |
+| `SQLITE_DB_PATH` | Optional custom path for local SQLite file (default `database/originate.db`) |
 | `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Used by `npm.cmd run db:setup-admin` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH` / `SESSION_SECRET` | Primary env-backed Super Admin session auth |
 | `PAYMENT_UPI_ID` / `PAYMENT_PAYEE_NAME` / `FEE_PER_MEMBER` | Payment QR configuration |
 | `GROQ_API_KEYS` | Optional AI abstract evaluation |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Optional announcement email delivery |
-| `COSMOS_CONNECTION` / `STORAGE_CONNECTION` | Production Azure storage (takes precedence over SQLite when set) |
-| `USE_JSON_STORE=1` | Optional legacy JSON fallback (not recommended) |
+| `COSMOS_CONNECTION` / `STORAGE_CONNECTION` | Optional Azure storage alternative |
+| `ALLOW_PREVIEW_SQLITE=1` | Temporary demo-only `/tmp` SQLite on Vercel (NOT permanent — remove before live event!) |
