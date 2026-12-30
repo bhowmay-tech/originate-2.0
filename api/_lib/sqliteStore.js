@@ -1,3 +1,4 @@
+
 // Relational SQLite Store Adapter for ORIGINATE 2.0.
 // Reads and writes DIRECTLY to normalized SQLite tables in database/originate.db
 // with prepared statements, foreign keys, WAL mode, and ACID transactions.
@@ -14,7 +15,7 @@ function filesDir() {
   const base = process.env.LOCAL_DATA_DIR
     ? path.resolve(process.env.LOCAL_DATA_DIR)
     : process.env.VERCEL ? path.join("/tmp", "originate-data")
-    : path.join(__dirname, "..", "..", ".localdata");
+      : path.join(__dirname, "..", "..", ".localdata");
   const dir = path.join(base, "abstracts");
   fs.mkdirSync(dir, { recursive: true });
   return dir;
@@ -146,7 +147,7 @@ function persistTeamTx(db, doc, isCreate) {
   const leaderEmail = String(doc.leaderEmail || doc.members?.[0]?.email || "").toLowerCase();
   const shortlistStatus = doc.waitlisted ? "waitlisted"
     : doc.round1 === "approved" ? "approved"
-    : doc.round1 === "rejected" ? "rejected" : "pending";
+      : doc.round1 === "rejected" ? "rejected" : "pending";
   const payStatus = doc.payment?.status || "none";
   const meta = {
     ...(doc.accommodation ? { accommodation: doc.accommodation } : {}),
@@ -729,7 +730,7 @@ module.exports = {
     const dir = filesDir();
     if (fs.existsSync(dir)) {
       const names = fs.readdirSync(dir).filter(n => n === team.abstract?.blobName || n.startsWith(`${team.id}-payment-`));
-      for (const n of names) { try { fs.unlinkSync(path.join(dir, n)); } catch {} }
+      for (const n of names) { try { fs.unlinkSync(path.join(dir, n)); } catch { } }
     }
     transaction(db => db.prepare("DELETE FROM teams WHERE id = ?").run(team.id));
   },
